@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-11-30-a">
+<meta name="app-build" content="2026-11-30-b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1079,7 +1079,7 @@ function sheetSpar() {
       '<div class="amount">' + (inc ? '+ ' : '') + esc(eur(x.betrag)) + '<small> pro Monat</small></div>' +
       '<div class="group">' + cellText('Rhythmus', x.rhythmus || '–') + cellText('Konto', x.konto === 'Kredit / Miete / Nebenkosten / Abos' ? 'Fixkostenkonto' : x.konto) +
       cellText('Art', inc ? 'Eingang' : 'Ausgabe') + '</div>' +
-      (has(x.ist) && Math.abs(x.ist - x.betrag) > 0.005 ? '<div class="group">' + cell('Ich zahle', x.betrag) + cell('Kostet laut Vertrag', x.ist) +
+      (has(x.ist) && Math.abs(x.ist - x.betrag) > 0.005 ? '<div class="group" style="margin-top:12px">' + cell('Ich zahle', x.betrag) + cell('Kostet laut Vertrag', x.ist) +
         cell('Puffer pro Monat', x.betrag - x.ist) + cell('Puffer pro Jahr', (x.betrag - x.ist) * 12) + '</div>' : '') +
       (x.status ? '<div class="note"><span class="ms">info</span><div>' + esc(x.status) + '</div></div>' : '');
   }
