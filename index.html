@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-11-02-j">
+<meta name="app-build" content="2026-11-30-a">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1019,7 +1019,7 @@ function sheetSpar() {
     return '<button class="cell" data-action="fix" data-i="' + i + '">' + tile(c[0], inc ? 'var(--green)' : c[1]) +
       '<span class="two"><span class="t wrap" style="display:-webkit-box">' + esc(x.name) + '</span><span class="s" style="display:block">' + esc(x.rhythmus || x.kategorie) + '</span></span>' +
       '<span class="trail"><b' + (inc ? ' style="color:var(--green)"' : '') + '>' + (inc ? '+ ' : '') + esc(eur(x.betrag)) + '</b>' +
-      (diff ? '<small>abgebucht ' + esc(eur(x.ist)) + '</small>' : '') + '</span><span class="ms chev">chevron_right</span></button>';
+      (diff ? '<small>kostet ' + esc(eur(x.ist)) + '</small>' : '') + '</span><span class="ms chev">chevron_right</span></button>';
   }
 
   /* ---------- Haus ---------- */
@@ -1078,7 +1078,9 @@ function sheetSpar() {
     return '<div class="head">' + tile(c[0], inc ? 'var(--green)' : c[1]) + '<div><h3>' + esc(x.name) + '</h3><div class="meta">' + esc(x.kategorie) + '</div></div></div>' +
       '<div class="amount">' + (inc ? '+ ' : '') + esc(eur(x.betrag)) + '<small> pro Monat</small></div>' +
       '<div class="group">' + cellText('Rhythmus', x.rhythmus || '–') + cellText('Konto', x.konto === 'Kredit / Miete / Nebenkosten / Abos' ? 'Fixkostenkonto' : x.konto) +
-      (has(x.ist) ? cell('Tatsächlich abgebucht', x.ist) : '') + cellText('Art', inc ? 'Eingang' : 'Ausgabe') + '</div>' +
+      cellText('Art', inc ? 'Eingang' : 'Ausgabe') + '</div>' +
+      (has(x.ist) && Math.abs(x.ist - x.betrag) > 0.005 ? '<div class="group">' + cell('Ich zahle', x.betrag) + cell('Kostet laut Vertrag', x.ist) +
+        cell('Puffer pro Monat', x.betrag - x.ist) + cell('Puffer pro Jahr', (x.betrag - x.ist) * 12) + '</div>' : '') +
       (x.status ? '<div class="note"><span class="ms">info</span><div>' + esc(x.status) + '</div></div>' : '');
   }
   function sheetTermin(t) {
