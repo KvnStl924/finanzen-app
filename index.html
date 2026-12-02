@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-02-e">
+<meta name="app-build" content="2026-12-02-f">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -795,12 +795,13 @@
       '<div class="cell total"><span class="op">=</span><span class="name">Dauerauftrag</span><span class="val">' + esc(eur(mo.ueberweisung)) + '</span></div></div>';
 
     h += cardTermine();
+    h += cardBaustellen();
     h += '<div class="sec-f" style="text-align:center;margin:28px 0 0">App-Version ' + esc(document.querySelector('meta[name="app-build"]').content) + '</div>';
     return h;
   }
 
   function upcoming() {
-    const d = state.data; return (d.termine || []).filter(t => t.konto !== 'SPARDOSE' && t.konto !== 'SPARPLAN' && t.konto !== 'BRUTTO' && !PART_KONTO.includes(t.konto) && !/^KREDIT/.test(t.konto || '') && daysBetween(d.today, t.datum) >= 0);
+    const d = state.data; return (d.termine || []).filter(t => t.konto !== 'SPARDOSE' && t.konto !== 'SPARPLAN' && t.konto !== 'BRUTTO' && !PART_KONTO.includes(t.konto) && !/^KREDIT/.test(t.konto || '') && t.konto !== 'BAUSTELLE' && daysBetween(d.today, t.datum) >= 0);
   }
 
   function termItem(t, i) {
@@ -1001,6 +1002,26 @@
     const info = (k.base.hinweis || '').replace(/^(ABBEZAHLT|VORL[ÄA]UFIG)\s*[–-]\s*/i, '');
     if (info) h += '<div class="note' + (k.vorl ? ' orange' : '') + '" style="margin-top:12px"><span class="ms">' + (k.vorl ? 'edit_note' : 'info') + '</span><div>' + esc(info) +
       (k.rateCalc ? ' Die Rate ist aus Betrag, Zins und Laufzeit berechnet.' : '') + '</div></div>';
+    return h;
+  }
+
+  /* ---------- Private Baustellen (App Termine, Konto BAUSTELLE; Was = „Kunde – Ort“) ---------- */
+  function cardBaustellen() {
+    const all = (state.data.termine || []).filter(t => t.konto === 'BAUSTELLE' && t.datum).sort((a, b) => a.datum < b.datum ? -1 : 1);
+    if (!all.length) return '';
+    const done = all.filter(t => has(t.betrag) && t.betrag > 0), plan = all.filter(t => !(has(t.betrag) && t.betrag > 0));
+    const segs = done.map((t, i) => ({ n: t.was, v: t.betrag, c: DONUT_COL[i % DONUT_COL.length], t }));
+    const total = segs.reduce((a, s) => a + s.v, 0);
+    const row = (t, c, val) => {
+      const p = (t.was || '').split(/\s+[–-]\s+/); const kunde = p[0], ort = p.slice(1).join(' – ');
+      return '<div class="legend-row" style="align-items:flex-start"><span class="dot" style="background:' + c + ';margin-top:7px"></span>' +
+        '<span class="name" style="display:flex;flex-direction:column;gap:2px"><span>' + esc(kunde) + '</span><span style="font-size:13px;color:var(--label2)">' +
+        esc([ort, parseDate(t.datum).toLocaleDateString('de-DE')].filter(Boolean).join(' · ')) + '</span></span>' + val + '</div>';
+    };
+    let h = secHead('Private Baustellen', '<span class="aside">' + done.length + (done.length === 1 ? ' Baustelle' : ' Baustellen') + '</span>') + '<div class="group glass donut-card">';
+    if (segs.length) h += '<div class="donut-wrap">' + donutSvg(segs, eurShort(total), 'verdient', 'Verdienst je Baustelle') + '</div>';
+    h += '<div class="legend">' + segs.map(s => row(s.t, s.c, '<span class="val">' + esc(eur(s.v)) + '</span>')).join('') +
+      plan.map(t => row(t, 'var(--gray)', '<span class="pill" style="flex:none">' + (t.datum >= state.data.today ? 'geplant' : 'Betrag fehlt') + '</span>')).join('') + '</div></div>';
     return h;
   }
 
