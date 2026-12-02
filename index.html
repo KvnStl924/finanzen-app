@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-02-c">
+<meta name="app-build" content="2026-12-02-d">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -901,14 +901,18 @@
     if (has(restRow.betrag) && restRow.datum) {
       const d = parseDate(restRow.datum); bal0 = restRow.betrag;
       const day = k.start && k.start.getFullYear() > 2000 ? k.start.getDate() : d.getDate();
-      first = new Date(d.getFullYear(), d.getMonth() + 1, day);
+      first = new Date(d.getFullYear(), d.getMonth() + 1, 1); first.setDate(Math.min(day, new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()));
+      k.fromRest = true; k.restDatum = d;
     } else if (has(summe) && k.start) { bal0 = summe; first = k.start; }
     if (!has(bal0)) return k;
     if (!has(r) || !has(rate) || rate <= 0) { k.rest = bal0; return k; }
-    const due = i => new Date(first.getFullYear(), first.getMonth() + i, first.getDate());
+    const payDay = k.start && k.start.getFullYear() > 2000 ? k.start.getDate() : first.getDate();
+    // Fälligkeit i: gleicher Tag im Monat, im kurzen Monat am Monatsende (z. B. 30. → 28.02.)
+    const due = i => { const m = new Date(first.getFullYear(), first.getMonth() + i, 1); m.setDate(Math.min(payDay, new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate())); return m; };
+    const zbRow = one('KREDIT_ZINSBINDUNG'); const zb = zbRow.datum ? parseDate(zbRow.datum) : null; k.zb = zb;
     function sim(list) {
       const si = list.slice().sort((a, b) => a.datum < b.datum ? -1 : 1);
-      let bal = bal0, i = 0, zinsSum = 0, zinsBis = 0, balToday = null, raten = 0;
+      let bal = bal0, i = 0, zinsSum = 0, zinsBis = 0, balToday = null, raten = 0, balZb = null;
       while (bal > 0.005 && i < 1200) {
         const d = due(i);
         while (si.length && parseDate(si[0].datum) < d) bal -= Math.min(si.shift().betrag, bal);
@@ -918,8 +922,10 @@
         if (pay <= z) { i = 1200; break; }
         bal = bal + z - pay; zinsSum += z; i++;
         if (d <= today) { zinsBis += z; raten = i; }
+        if (zb && d <= zb) balZb = bal;
       }
-      return { months: i, end: due(Math.max(i - 1, 0)), zins: zinsSum, zinsBis, rest: balToday === null ? 0 : balToday, raten, endlos: i >= 1200 };
+      if (zb && balZb === null && bal0 > 0 && due(0) > zb) balZb = bal0;
+      return { months: i, end: due(Math.max(i - 1, 0)), zins: zinsSum, zinsBis, rest: balToday === null ? 0 : balToday, raten, endlos: i >= 1200, balZb: zb ? (balZb === null ? 0 : balZb) : null };
     }
     k.plan = sim(sonder); k.rest = k.plan.rest;
     if (sonder.length) k.ohne = sim([]);
@@ -947,6 +953,7 @@
       h += '<div class="pad" style="font-size:15px;color:var(--label2);padding-top:14px">Restschuld noch nicht eingetragen</div>';
     }
     if (!k.done && has(k.rate)) h += cell('Monatliche Rate' + (k.rateCalc ? ' (berechnet)' : ''), k.rate);
+    if (!k.done && p && k.zb && has(p.balZb) && k.zb > parseDate(state.data.today)) h += cell('Restschuld Ende Zinsbindung (' + monthLabel(k.zb) + ')', p.balZb);
     if (!k.done && k.entSum) h += cell('Dafür fällt weg', -k.entSum) + cell('Unterm Strich pro Monat', k.rate - k.entSum, 'total');
     return h + '</button>';
   }
@@ -974,10 +981,13 @@
     if (zinsTxt) g += cellText('Zinssatz', zinsTxt + ' im Jahr');
     if (has(k.rate)) g += cell('Monatliche Rate' + (k.rateCalc ? ' (berechnet)' : ''), k.rate);
     if (k.start && k.start.getFullYear() > 2000 && !k.done) g += cellText('Erste Rate', k.start.toLocaleDateString('de-DE'));
-    if (p && !p.endlos) g += cellText('Letzte Rate', monthLabel(p.end)) + (has(k.summe) ? cellText('Raten bezahlt', p.raten + ' von ' + p.months) : cellText('Raten offen', String(p.months - p.raten)));
+    const full = has(k.summe) && !k.fromRest;
+    if (p && !p.endlos) g += cellText('Letzte Rate', monthLabel(p.end)) + (full ? cellText('Raten bezahlt', p.raten + ' von ' + p.months) : cellText('Raten offen', String(p.months - p.raten)));
     if (g) h += '<div class="group">' + g + '</div>';
-    if (p && !p.endlos) h += '<div class="group" style="margin-top:12px">' + cell('Zinsen bisher', p.zinsBis) + cell('Zinsen ' + (has(k.summe) ? 'insgesamt' : 'bis zum Ende'), p.zins) +
-      (has(k.summe) ? cell('Rückzahlung insgesamt', k.summe + p.zins, 'total') : '') + '</div>';
+    if (p && k.zb) h += '<div class="group" style="margin-top:12px">' + cellText('Zinsbindung bis', k.zb.toLocaleDateString('de-DE')) + cell('Restschuld dann', p.balZb, 'total') + '</div>';
+    if (p && !p.endlos) h += '<div class="group" style="margin-top:12px">' + (full ? cell('Zinsen bisher', p.zinsBis) : '') + cell('Zinsen ' + (full ? 'insgesamt' : 'ab jetzt bis zum Ende'), p.zins) +
+      (full ? cell('Rückzahlung insgesamt', k.summe + p.zins, 'total') : '') + '</div>' +
+      (k.zb && !full ? '<div class="sec-f">Gerechnet mit dem heutigen Zins bis zum Ende. Nach der Zinsbindung gilt ein neuer Zinssatz.</div>' : '');
     if (k.sonder.length && p) {
       h += secHead('Sondertilgungen') + '<div class="group">' + k.sonder.map(s => cell(parseDate(s.datum).toLocaleDateString('de-DE') + (s.datum > state.data.today ? ' (geplant)' : ''), s.betrag)).join('') +
         (k.ohne ? cell('Spart Zinsen', k.ohne.zins - p.zins, 'total') + cellText('Früher fertig', (k.ohne.months - p.months) + ' Monate') : '') + '</div>';
