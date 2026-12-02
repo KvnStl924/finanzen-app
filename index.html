@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-02-d">
+<meta name="app-build" content="2026-12-02-e">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -538,8 +538,8 @@
   }
   function partSpar(mo) {
     const dn = has(mo.spEin) || has(mo.spAus) ? (mo.spEin || 0) - (mo.spAus || 0) : null;
-    return cell('Privatsparkonto', mo.spPrivat) + cell('Spardose: Einlagen', mo.spEin) + cell('Spardose: Entnahmen', mo.spAus) +
-      cell('Spardose netto', dn) + cell('Rücklage Fixkostenkonto', mo.ruecklage);
+    return cell('Kevin Sparschwein (Bank)', mo.spPrivat) + cell('Bargelddose: rein', mo.spEin) + cell('Bargelddose: raus', mo.spAus) +
+      cell('Bargelddose', dn) + cell('Rücklage Fixkostenkonto', mo.ruecklage);
   }
   function hinweisOf(m) { return String(m.hinweis || '').replace(/^Damals berechnet mit:.*?\(\u22122,50\)\.?\s*/, '').trim(); }
   function stundenOf(mo) { return has(mo.stunden) || has(mo.nachb) ? (mo.stunden || 0) + (mo.nachb || 0) : null; }
@@ -553,7 +553,7 @@
     if (ka != null) h += cell('Kantine (vom Netto, Jahr)', ka);
     const sp = partSum(Y, m => m.spPrivat), se = partSum(Y, m => m.spEin), sa = partSum(Y, m => m.spAus), rl = partSum(Y, m => m.ruecklage);
     const dn = se == null && sa == null ? null : (se || 0) - (sa || 0);
-    h += cell('Privatsparkonto', sp) + cell('Spardose netto (Einlagen − Entnahmen)', dn) + (rl == null ? cellText('Rücklage Fixkostenkonto', 'pausiert') : cell('Rücklage Fixkostenkonto', rl));
+    h += cell('Kevin Sparschwein (Bank)', sp) + cell('Bargelddose', dn) + (rl == null ? cellText('Rücklage Fixkostenkonto', 'pausiert') : cell('Rücklage Fixkostenkonto', rl));
     h += cell('Gespart gesamt', (sp || 0) + (dn || 0) + (rl || 0));
     return h;
   }
@@ -720,8 +720,8 @@
     const sp = partSum(Y, m => m.spPrivat), se = partSum(Y, m => m.spEin), sa = partSum(Y, m => m.spAus), rl = partSum(Y, m => m.ruecklage);
     const dn = se == null && sa == null ? null : (se || 0) - (sa || 0);
     const segs = [
-      { n: 'Privatsparkonto', v: sp || 0, c: 'var(--blue)' },
-      { n: 'Spardose netto', v: Math.max(dn || 0, 0), c: 'var(--green)' },
+      { n: 'Kevin Sparschwein (Bank)', v: sp || 0, c: 'var(--blue)' },
+      { n: 'Bargelddose', v: Math.max(dn || 0, 0), c: 'var(--green)' },
       { n: 'Rücklage Fixkostenkonto', v: rl || 0, c: 'var(--yellow)' }
     ];
     const total = segs.reduce((a, s) => a + s.v, 0);
@@ -827,7 +827,7 @@
     const t = (state.data.termine || []).filter(x => x.konto === 'SPARDOSE');
     if (t.length < 3) return '';
     const dose = t[0], schuld = t[1], gesamt = t[2];
-    let h = secHead('Spardose für den Urlaub') + '<div class="group glass">' +
+    let h = secHead('Bargelddose für den Urlaub') + '<div class="group glass">' +
       '<div class="kpi-cell"><div class="k">' + esc(eur(dose.betrag)) + '</div><div class="l">Bargeld in der Dose</div></div>';
     if (schuld.betrag > 0) h += cell('Muss noch zurückgelegt werden', schuld.betrag);
     h += cell('Urlaubsgeld insgesamt', gesamt.betrag, 'total') + '</div>';
@@ -837,7 +837,7 @@
 
   function cardPrivat() {
     const p = state.data.privat; if (!p || !p.rows || !p.rows.length) return '';
-    let h = secHead('Privates Sparkonto') + '<div class="group glass">' +
+    let h = secHead('Kevin Sparschwein (Bank)') + '<div class="group glass">' +
       '<div class="kpi-cell"><div class="k">' + esc(eur(p.stand)) + '</div><div class="l">Aktueller Stand</div></div>';
     p.rows.slice(-4).reverse().forEach(r => {
       h += '<div class="cell"><span class="two"><span class="t wrap" style="display:-webkit-box;font-size:15px">' + esc(r.was) + '</span><span class="s" style="display:block;font-size:13px">' + esc(r.datum) + (r.geplant ? ' (geplant)' : '') + '</span></span>' +
