@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-02-b">
+<meta name="app-build" content="2026-12-02-c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -885,7 +885,8 @@
     const today = parseDate(state.data.today);
     const done = /abbezahlt/i.test(base.hinweis || '');
     const vorl = /vorl[äa]ufig/i.test(base.hinweis || '');
-    const summe = base.betrag, zins = one('KREDIT_ZINS').betrag, n = one('KREDIT_LAUFZEIT').betrag;
+    const zr = one('KREDIT_ZINS'), zm = /(\d+(?:,\d+)?)\s*%/.exec(zr.label || '');
+    const summe = base.betrag, zins = zm ? parseFloat(zm[1].replace(',', '.')) : zr.betrag, n = one('KREDIT_LAUFZEIT').betrag;
     const r = has(zins) ? zins / 1200 : null;
     let rate = one('KREDIT_RATE').betrag; const rateCalc = !has(rate) && has(summe) && has(r) && has(n);
     if (rateCalc) rate = Math.round((r ? summe * r / (1 - Math.pow(1 + r, -n)) : summe / n) * 100) / 100;
