@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-02-a">
+<meta name="app-build" content="2026-12-02-b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -355,10 +355,10 @@
   @keyframes squish { 35% { scale: 1.12 .9; } }
   .tabbar button {
     flex: 1; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    font-size: 10px; font-weight: 600; letter-spacing: .005em; color: var(--label); border-radius: 999px;
+    font-size: 9.5px; font-weight: 600; letter-spacing: -.01em; min-width: 0; color: var(--label); border-radius: 999px;
     transition: color .25s;
   }
-  .tabbar button .ms { font-size: 25px; transition: transform .45s var(--spring); }
+  .tabbar button .ms { font-size: 23px; transition: transform .45s var(--spring); }
   .tabbar button.on { color: var(--blue); }
   .tabbar button:active .ms { transform: scale(.86); }
 
@@ -442,6 +442,8 @@
     <button data-tab="home" class="on"><span class="ms">home</span>Übersicht</button>
     <button data-tab="monate"><span class="ms">payments</span>Einkommen</button>
     <button data-tab="fix"><span class="ms">receipt_long</span>Fixkosten</button>
+    <button data-tab="sparen"><span class="ms">savings</span>Sparen</button>
+    <button data-tab="kredite"><span class="ms">account_balance</span>Kredite</button>
     <button data-tab="haus"><span class="ms">cottage</span>Haus</button>
   </div>
 </nav>
@@ -623,13 +625,13 @@
   }
 
   /* ================= Rendering ================= */
-  const TITLES = { home: 'Finanzen', monate: 'Einkommen', fix: 'Fixkosten', haus: 'Haus & Miete' };
+  const TITLES = { home: 'Finanzen', monate: 'Einkommen', fix: 'Fixkosten', sparen: 'Sparen', kredite: 'Kredite', haus: 'Haus & Miete' };
   function render(anim) {
     document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
     moveLens();
     $('#title').textContent = TITLES[state.tab];
     $('#smallTitle').textContent = TITLES[state.tab];
-    const fn = { home: viewHome, monate: viewMonate, fix: viewFix, haus: viewHaus }[state.tab];
+    const fn = { home: viewHome, monate: viewMonate, fix: viewFix, sparen: viewSparen, kredite: viewKredite, haus: viewHaus }[state.tab];
     const chipX = (document.querySelector('.chips') || {}).scrollLeft || 0; $('#main').innerHTML = '<div class="view' + (anim ? ' ' + anim : '') + '">' + fn() + footer() + '</div>'; const chipNow = document.querySelector('.chips'); if (chipNow) chipNow.scrollLeft = chipX;
     placeThumbs();
     refreshGlass();
@@ -793,11 +795,6 @@
       '<div class="cell total"><span class="op">=</span><span class="name">Dauerauftrag</span><span class="val">' + esc(eur(mo.ueberweisung)) + '</span></div></div>';
 
     h += cardTermine();
-    h += cardKredit();
-    h += cardSparFortschritt();
-    h += cardPrivat();
-    h += cardSpardose();
-    h += cardSparplan(mo);
     h += '<div class="sec-f" style="text-align:center;margin:28px 0 0">App-Version ' + esc(document.querySelector('meta[name="app-build"]').content) + '</div>';
     return h;
   }
@@ -864,86 +861,144 @@
     return h;
   }
 
-  /* ---------- Kredit (Daten aus „App Termine“, Konto KREDIT…) ---------- */
+  /* ---------- Kredite (Daten aus „App Termine“, Konto KREDIT…) ----------
+     Eine Zeile Konto KREDIT je Kredit: Was = Name, Datum = erste Rate, Betrag = Kreditbetrag.
+     Weitere Zeilen gehören dazu, wenn „Was“ mit „Name:“ beginnt (KREDIT_ZINS, _LAUFZEIT, _RATE,
+     _REST (Datum = Stand), _SONDER, _ZWECK, _ENTLASTUNG). „ABBEZAHLT“ / „VORLÄUFIG“ im Hinweis. */
   function monthLabel(dt) { return MONTHS[dt.getMonth()] + ' ' + dt.getFullYear(); }
-  function kreditData() {
+  function isoOf(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
+  function kredite() {
     const t = state.data.termine || [];
-    const one = k => t.find(x => x.konto === k) || {};
-    const base = one('KREDIT'); if (!has(base.betrag) || !base.datum) return null;
-    const summe = base.betrag, zins = one('KREDIT_ZINS').betrag || 0, n = one('KREDIT_LAUFZEIT').betrag || 120;
-    const r = zins / 1200;
-    let rate = one('KREDIT_RATE').betrag; const rateCalc = !has(rate);
-    if (rateCalc) rate = r ? summe * r / (1 - Math.pow(1 + r, -n)) : summe / n;
-    rate = Math.round(rate * 100) / 100;
-    const sonder = t.filter(x => x.konto === 'KREDIT_SONDER' && has(x.betrag) && x.datum).sort((a, b) => a.datum < b.datum ? -1 : 1);
-    const start = parseDate(base.datum), today = parseDate(state.data.today);
-    const due = i => new Date(start.getFullYear(), start.getMonth() + i, start.getDate());
-    // Monat für Monat: Sondertilgungen vor dem Fälligkeitstag abziehen, dann Zinsen und Rate.
-    function sim(extra) {
-      const si = sonder.concat(extra || []).sort((a, b) => a.datum < b.datum ? -1 : 1).slice();
-      let bal = summe, i = 0, zinsSum = 0, zinsBis = 0, balToday = null, raten = 0, sonderSum = 0;
-      while (bal > 0.005 && i < 600) {
+    const bases = t.filter(x => x.konto === 'KREDIT' && x.was);
+    const subs = t.filter(x => /^KREDIT_/.test(x.konto || ''));
+    return bases.map(base => {
+      const name = base.was.trim();
+      const mine = subs.filter(x => {
+        const i = (x.was || '').indexOf(':');
+        return i > 0 ? x.was.slice(0, i).trim() === name : bases.length === 1;
+      }).map(x => Object.assign({}, x, { label: (x.was || '').indexOf(':') > 0 ? x.was.slice(x.was.indexOf(':') + 1).trim() : x.was }));
+      const one = k => mine.find(x => x.konto === k) || {};
+      return kreditCalc(base, name, mine, one);
+    });
+  }
+  function kreditCalc(base, name, mine, one) {
+    const today = parseDate(state.data.today);
+    const done = /abbezahlt/i.test(base.hinweis || '');
+    const vorl = /vorl[äa]ufig/i.test(base.hinweis || '');
+    const summe = base.betrag, zins = one('KREDIT_ZINS').betrag, n = one('KREDIT_LAUFZEIT').betrag;
+    const r = has(zins) ? zins / 1200 : null;
+    let rate = one('KREDIT_RATE').betrag; const rateCalc = !has(rate) && has(summe) && has(r) && has(n);
+    if (rateCalc) rate = Math.round((r ? summe * r / (1 - Math.pow(1 + r, -n)) : summe / n) * 100) / 100;
+    const restRow = one('KREDIT_REST');
+    const sonder = mine.filter(x => x.konto === 'KREDIT_SONDER' && has(x.betrag) && x.datum).sort((a, b) => a.datum < b.datum ? -1 : 1);
+    const ent = mine.filter(x => x.konto === 'KREDIT_ENTLASTUNG' && has(x.betrag));
+    const k = { name, base, done, vorl, summe, zins, n, rate, rateCalc, sonder, ent, entSum: ent.reduce((a, x) => a + x.betrag, 0),
+      zweck: mine.filter(x => x.konto === 'KREDIT_ZWECK'), start: base.datum ? parseDate(base.datum) : null, rest: null, plan: null };
+    if (done) { k.rest = 0; return k; }
+    // Ausgangspunkt: bekannter Reststand (KREDIT_REST) oder Kreditbetrag zur ersten Rate
+    let bal0, first;
+    if (has(restRow.betrag) && restRow.datum) {
+      const d = parseDate(restRow.datum); bal0 = restRow.betrag;
+      const day = k.start && k.start.getFullYear() > 2000 ? k.start.getDate() : d.getDate();
+      first = new Date(d.getFullYear(), d.getMonth() + 1, day);
+    } else if (has(summe) && k.start) { bal0 = summe; first = k.start; }
+    if (!has(bal0)) return k;
+    if (!has(r) || !has(rate) || rate <= 0) { k.rest = bal0; return k; }
+    const due = i => new Date(first.getFullYear(), first.getMonth() + i, first.getDate());
+    function sim(list) {
+      const si = list.slice().sort((a, b) => a.datum < b.datum ? -1 : 1);
+      let bal = bal0, i = 0, zinsSum = 0, zinsBis = 0, balToday = null, raten = 0;
+      while (bal > 0.005 && i < 1200) {
         const d = due(i);
-        while (si.length && parseDate(si[0].datum) < d) { const a = Math.min(si.shift().betrag, bal); bal -= a; sonderSum += a; }
+        while (si.length && parseDate(si[0].datum) < d) bal -= Math.min(si.shift().betrag, bal);
         if (balToday === null && d > today) balToday = bal;
         if (bal <= 0.005) break;
         const z = bal * r; const pay = Math.min(rate, bal + z);
+        if (pay <= z) { i = 1200; break; }
         bal = bal + z - pay; zinsSum += z; i++;
         if (d <= today) { zinsBis += z; raten = i; }
       }
-      return { months: i, end: due(Math.max(i - 1, 0)), zins: zinsSum, zinsBis: zinsBis, rest: balToday === null ? 0 : balToday, raten: raten, sonderSum: sonderSum };
+      return { months: i, end: due(Math.max(i - 1, 0)), zins: zinsSum, zinsBis, rest: balToday === null ? 0 : balToday, raten, endlos: i >= 1200 };
     }
-    const plan = sim(), ohne = sonder.length ? (() => { const s = sonder.splice(0); const o = sim(); sonder.push(...s); return o; })() : plan;
-    // Beispiel: 1.000 € Sondertilgung vor der nächsten Rate
-    let next = 0; while (due(next) <= today) next++;
-    const nd = due(next); const ex = { datum: nd.getFullYear() + '-' + String(nd.getMonth() + 1).padStart(2, '0') + '-' + String(Math.max(nd.getDate() - 1, 1)).padStart(2, '0'), betrag: 1000 };
-    const mit1000 = plan.rest > 1000 ? sim([ex]) : null;
-    const ent = t.filter(x => x.konto === 'KREDIT_ENTLASTUNG' && has(x.betrag));
-    return { base, summe, zins, n, rate, rateCalc, start, sonder, plan, ohne, mit1000,
-      zweck: t.filter(x => x.konto === 'KREDIT_ZWECK'), ent, entSum: ent.reduce((a, x) => a + x.betrag, 0),
-      vorl: /vorl[äa]ufig/i.test(base.hinweis || '') };
+    k.plan = sim(sonder); k.rest = k.plan.rest;
+    if (sonder.length) k.ohne = sim([]);
+    let nx = 0; while (due(nx) <= today) nx++;
+    const nd = due(nx); nd.setDate(nd.getDate() - 1);
+    if (k.rest > 1000 && !k.plan.endlos) k.mit1000 = sim(sonder.concat([{ datum: isoOf(nd), betrag: 1000 }]));
+    k.first = first; k.bal0 = bal0;
+    return k;
   }
-  function cardKredit() {
-    const k = kreditData(); if (!k) return '';
-    const p = k.plan, getilgt = Math.max(k.summe - p.rest, 0), pct = k.summe ? getilgt / k.summe : 0;
-    const started = parseDate(state.data.today) >= k.start;
-    let h = secHead('Kredit', k.vorl ? '<span class="pill orange"><span class="ms">edit_note</span>vorläufig</span>' : '<span class="aside">' + esc(eur(k.summe)) + '</span>') +
-      '<button class="group glass press-row" data-action="kredit" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;border:0;padding:0">' +
-      '<div class="kpi-cell"><div class="k">' + esc(eur(p.rest)) + '</div><div class="l">' + (started ? 'noch abzuzahlen' : 'Erste Rate am ' + esc(k.start.toLocaleDateString('de-DE'))) + '</div></div>' +
-      '<div class="progress" role="progressbar" aria-valuenow="' + Math.round(pct * 100) + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + (pct * 100) + '%"></i></div>' +
-      '<div class="pad" style="font-size:13px;color:var(--label2)">' + esc(eur(getilgt)) + ' getilgt (' + Math.round(pct * 100) + ' %) · fertig ' + esc(monthLabel(p.end)) + '</div>' +
-      cell('Monatliche Rate' + (k.rateCalc ? ' (berechnet)' : ''), k.rate) +
-      (k.entSum ? cell('Dafür fällt weg', -k.entSum) + cell('Unterm Strich pro Monat', k.rate - k.entSum, 'total') : '') +
-      '</button>';
+  function kreditCard(k, i) {
+    const p = k.plan, started = k.start && parseDate(state.data.today) >= k.start;
+    const pill = k.done ? '<span class="pill green"><span class="ms">check</span>abbezahlt</span>' : k.vorl ? '<span class="pill orange"><span class="ms">edit_note</span>vorläufig</span>' : '';
+    let h = '<div class="sec-h"><h2 style="font-size:19px">' + esc(k.name) + '</h2>' + pill + '</div>' +
+      '<button class="group glass press-row" data-action="kredit" data-i="' + i + '" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;border:0;padding:0">';
+    if (k.done) {
+      h += '<div class="pad" style="font-size:15px;color:var(--label2);padding-top:14px">' + esc((k.base.hinweis || '').replace(/^ABBEZAHLT\s*[–-]\s*/i, '')) + '</div>';
+    } else if (has(k.rest)) {
+      const ref = has(k.summe) ? k.summe : k.bal0;
+      const pct = ref ? Math.max(ref - k.rest, 0) / ref : 0;
+      h += '<div class="kpi-cell"><div class="k">' + esc(eur(k.rest)) + '</div><div class="l">' + (k.start && !started && k.start.getFullYear() > 2000 ? 'Erste Rate am ' + esc(k.start.toLocaleDateString('de-DE')) : 'Restschuld') + '</div></div>';
+      if (p && has(k.summe)) h += '<div class="progress" role="progressbar" aria-valuenow="' + Math.round(pct * 100) + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + (pct * 100) + '%"></i></div>' +
+        '<div class="pad" style="font-size:13px;color:var(--label2)">' + esc(eur(Math.max(k.summe - k.rest, 0))) + ' getilgt (' + Math.round(pct * 100) + ' %)' + (p.endlos ? '' : ' · fertig ' + esc(monthLabel(p.end))) + '</div>';
+      else if (p && !p.endlos) h += '<div class="pad" style="font-size:13px;color:var(--label2)">fertig ' + esc(monthLabel(p.end)) + '</div>';
+    } else {
+      h += '<div class="pad" style="font-size:15px;color:var(--label2);padding-top:14px">Restschuld noch nicht eingetragen</div>';
+    }
+    if (!k.done && has(k.rate)) h += cell('Monatliche Rate' + (k.rateCalc ? ' (berechnet)' : ''), k.rate);
+    if (!k.done && k.entSum) h += cell('Dafür fällt weg', -k.entSum) + cell('Unterm Strich pro Monat', k.rate - k.entSum, 'total');
+    return h + '</button>';
+  }
+  function viewKredite() {
+    const ks = kredite();
+    if (!ks.length) return '<div class="center-state"><span class="ms">account_balance</span><h2>Keine Kredite eingetragen</h2></div>';
+    const aktiv = ks.filter(k => !k.done), fertig = ks.filter(k => k.done);
+    const restSum = aktiv.reduce((a, k) => a + (k.rest || 0), 0), offen = aktiv.some(k => !has(k.rest));
+    const rateSum = aktiv.reduce((a, k) => a + (k.rate || 0), 0);
+    let h = '<section class="hero glass neutral compact"><div class="eyebrow"><span class="ms">account_balance</span>Restschuld gesamt</div>' +
+      '<div class="big">' + eurBig(restSum) + '</div>' +
+      '<div class="sub">' + aktiv.length + ' laufende Kredite · ' + esc(eur(rateSum)) + ' Raten im Monat' + (offen ? '. Nicht bei jedem Kredit ist die Restschuld eingetragen.' : '') + '</div></section>';
+    aktiv.forEach(k => { h += kreditCard(k, ks.indexOf(k)); });
+    if (fertig.length) { h += secHead('Abbezahlt'); fertig.forEach(k => { h += kreditCard(k, ks.indexOf(k)); }); }
     return h + '<div class="sec-f">Antippen für Details, Sondertilgungen und Zinsen.</div>';
   }
-  function sheetKredit() {
-    const k = kreditData(); if (!k) return '';
-    const p = k.plan;
-    let h = '<div class="head">' + tile('account_balance', 'var(--purple)') + '<div><h3>Kredit</h3><div class="meta">' + esc(eur(k.summe)) + ' · ' + esc(String(k.zins).replace('.', ',')) + ' % · ' + Math.round(k.n / 12) + ' Jahre</div></div></div>' +
-      '<div class="amount">' + esc(eur(p.rest)) + '<small> Restschuld</small></div>' +
-      '<div class="group">' + cell('Kreditbetrag', k.summe) + cellText('Zinssatz', String(k.zins).replace('.', ',') + ' % im Jahr') +
-      cell('Monatliche Rate' + (k.rateCalc ? ' (berechnet)' : ''), k.rate) + cellText('Erste Rate', k.start.toLocaleDateString('de-DE')) +
-      cellText('Letzte Rate', monthLabel(p.end)) + cellText('Raten bezahlt', p.raten + ' von ' + p.months) + '</div>' +
-      '<div class="group" style="margin-top:12px">' + cell('Zinsen bisher', p.zinsBis) + cell('Zinsen insgesamt', p.zins) + cell('Rückzahlung insgesamt', k.summe + p.zins, 'total') + '</div>';
-    if (k.sonder.length) {
+  function sheetKredit(k) {
+    if (!k) return '';
+    const p = k.plan, zinsTxt = has(k.zins) ? String(k.zins).replace('.', ',') + ' %' : null;
+    let h = '<div class="head">' + tile('account_balance', k.done ? 'var(--green)' : 'var(--purple)') + '<div><h3>' + esc(k.name) + '</h3><div class="meta">' +
+      esc([has(k.summe) ? eur(k.summe) : null, zinsTxt, has(k.n) ? Math.round(k.n / 12) + ' Jahre' : null].filter(Boolean).join(' · ') || (k.done ? 'abbezahlt' : 'Kredit')) + '</div></div></div>' +
+      '<div class="amount">' + (has(k.rest) ? esc(eur(k.rest)) : '–') + '<small> Restschuld</small></div>';
+    let g = '';
+    if (has(k.summe)) g += cell('Kreditbetrag', k.summe);
+    if (zinsTxt) g += cellText('Zinssatz', zinsTxt + ' im Jahr');
+    if (has(k.rate)) g += cell('Monatliche Rate' + (k.rateCalc ? ' (berechnet)' : ''), k.rate);
+    if (k.start && k.start.getFullYear() > 2000 && !k.done) g += cellText('Erste Rate', k.start.toLocaleDateString('de-DE'));
+    if (p && !p.endlos) g += cellText('Letzte Rate', monthLabel(p.end)) + (has(k.summe) ? cellText('Raten bezahlt', p.raten + ' von ' + p.months) : cellText('Raten offen', String(p.months - p.raten)));
+    if (g) h += '<div class="group">' + g + '</div>';
+    if (p && !p.endlos) h += '<div class="group" style="margin-top:12px">' + cell('Zinsen bisher', p.zinsBis) + cell('Zinsen ' + (has(k.summe) ? 'insgesamt' : 'bis zum Ende'), p.zins) +
+      (has(k.summe) ? cell('Rückzahlung insgesamt', k.summe + p.zins, 'total') : '') + '</div>';
+    if (k.sonder.length && p) {
       h += secHead('Sondertilgungen') + '<div class="group">' + k.sonder.map(s => cell(parseDate(s.datum).toLocaleDateString('de-DE') + (s.datum > state.data.today ? ' (geplant)' : ''), s.betrag)).join('') +
-        cell('Spart Zinsen', k.ohne.zins - p.zins, 'total') + cellText('Früher fertig', (k.ohne.months - p.months) + ' Monate') + '</div>';
+        (k.ohne ? cell('Spart Zinsen', k.ohne.zins - p.zins, 'total') + cellText('Früher fertig', (k.ohne.months - p.months) + ' Monate') : '') + '</div>';
     }
     if (k.mit1000) {
       h += '<div class="note green" style="margin-top:12px"><span class="ms">savings</span><div>Würdest du vor der nächsten Rate <b>1.000 €</b> sondertilgen, sparst du rund <b>' + esc(eur(p.zins - k.mit1000.zins)) + '</b> Zinsen und bist <b>' + (p.months - k.mit1000.months) + ' Monate</b> früher fertig (' + esc(monthLabel(k.mit1000.end)) + ').</div></div>';
     }
-    if (k.zweck.length) {
-      h += secHead('Wofür') + '<div class="group">' + k.zweck.map(z => has(z.betrag) ? cell(z.was, z.betrag) : cellText(z.was, 'Betrag folgt')).join('') + '</div>';
-    }
-    if (k.ent.length) {
-      h += secHead('Entlastung pro Monat') + '<div class="group">' + k.ent.map(e => cell(e.was, e.betrag)).join('') +
-        cell('Rate', k.rate) + cell('Unterm Strich', k.rate - k.entSum, 'total') + '</div>';
-    }
-    if (k.vorl || k.rateCalc) h += '<div class="note orange" style="margin-top:12px"><span class="ms">edit_note</span><div>' +
-      (k.vorl ? 'Die Zahlen sind vorläufig, bis die Werte aus dem Kreditvertrag eingetragen sind. ' : '') +
-      (k.rateCalc ? 'Die Rate ist aus Betrag, Zins und Laufzeit berechnet; die echte Rate steht im Vertrag.' : '') + '</div></div>';
+    if (k.zweck.length) h += secHead('Wofür') + '<div class="group">' + k.zweck.map(z => has(z.betrag) ? cell(z.label, z.betrag) : cellText(z.label, 'Betrag folgt')).join('') + '</div>';
+    if (k.ent.length && !k.done) h += secHead('Entlastung pro Monat') + '<div class="group">' + k.ent.map(e => cell(e.label, e.betrag)).join('') +
+      cell('Rate', k.rate) + cell('Unterm Strich', k.rate - k.entSum, 'total') + '</div>';
+    const info = (k.base.hinweis || '').replace(/^(ABBEZAHLT|VORL[ÄA]UFIG)\s*[–-]\s*/i, '');
+    if (info) h += '<div class="note' + (k.vorl ? ' orange' : '') + '" style="margin-top:12px"><span class="ms">' + (k.vorl ? 'edit_note' : 'info') + '</span><div>' + esc(info) +
+      (k.rateCalc ? ' Die Rate ist aus Betrag, Zins und Laufzeit berechnet.' : '') + '</div></div>';
     return h;
+  }
+
+  /* ---------- Sparen ---------- */
+  function viewSparen() {
+    const { mo } = curMonth();
+    let h = cardSparFortschritt() + cardSparplan(mo) + cardPrivat() + cardSpardose();
+    if (!h) h = '<div class="center-state"><span class="ms">savings</span><h2>Noch nichts gespart</h2></div>';
+    return h.replace('sec-h"', 'sec-h" style="margin-top:4px"');
   }
 
   /* ---------- Einkommen ---------- */
@@ -1304,7 +1359,7 @@ function sheetSpar() {
       case 'spar': openSheet(sheetSpar()); break;
       case 'termin': openSheet(sheetTermin(d.termine[i])); break;
       case 'alltermine': openSheet(sheetAllTermine()); break;
-      case 'kredit': openSheet(sheetKredit()); break;
+      case 'kredit': openSheet(sheetKredit(kredite()[i])); break;
     }
   });
   function step(dir) {
@@ -1358,7 +1413,7 @@ function sheetSpar() {
       ptr.querySelector('.ms').style.animation = 'spin .9s linear infinite'; haptic(10); load(true);
     } else if (pulling) { ptr.style.transition = 'height .3s var(--ease)'; ptr.style.height = '0'; }
     pulling = false;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { const order = ['home','monate','fix','haus']; const j = order.indexOf(state.tab) + (dx < 0 ? 1 : -1); if (j >= 0 && j < order.length) { state.tab = order[j]; haptic(8); render(dx < 0 ? 'from-r' : 'from-l'); window.scrollTo(0, 0); } }
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { const order = ['home','monate','fix','sparen','kredite','haus']; const j = order.indexOf(state.tab) + (dx < 0 ? 1 : -1); if (j >= 0 && j < order.length) { state.tab = order[j]; haptic(8); render(dx < 0 ? 'from-r' : 'from-l'); window.scrollTo(0, 0); } }
   }, { passive: true });
   function ptrDone() {
     ptr.style.transition = 'height .35s var(--ease)'; ptr.style.height = '0';
