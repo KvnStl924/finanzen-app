@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-14-c">
+<meta name="app-build" content="2026-12-14-d">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -695,9 +695,10 @@
         const seg = '<path d="M' + p0[0].toFixed(2) + ' ' + p0[1].toFixed(2) + ' A' + R + ' ' + R + ' 0 0 1 ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2) +
           '" fill="none" stroke="' + (n === 1 ? col[1] : hexMix(col[1], col[0], k === n - 1 ? 1 : (k + 0.5) / n)) + '" stroke-width="' + SW + '"/>';
         s += seg;
-        if (a1 - t0 <= 0.2) tails += seg;
+        // Ende neu zeichnen (über dem eigenen Schatten), aber nie den Anfang, der unter der Rundung des Vorgängers liegt
+        if (a1 - t0 <= 0.2 && (segs.length < 2 || t0 >= a0 + capA * 1.05)) tails += seg;
       }
-      if (segs.length > 1 && span > capA * 1.6) {
+      if (segs.length > 1) {
         // nur die vordere Halbscheibe: das Ende liegt über dem nächsten Abschnitt, der eigene Verlauf bleibt unverändert
         const pi = pt(a1, R - rc), po = pt(a1, R + rc);
         caps += '<path d="M' + pi[0].toFixed(2) + ' ' + pi[1].toFixed(2) + ' A' + rc + ' ' + rc + ' 0 0 0 ' + po[0].toFixed(2) + ' ' + po[1].toFixed(2) + ' Z" fill="' + (n === 1 ? col[1] : col[0]) + '"/>';
