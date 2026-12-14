@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-14-b">
+<meta name="app-build" content="2026-12-14-c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -535,6 +535,15 @@
       const key = { SPARKONTO: 'spPrivat', SPARDOSE_EIN: 'spEin', SPARDOSE_AUS: 'spAus', RUECKLAGE: 'ruecklage' }[t.konto];
       mo[key] = (mo[key] || 0) + t.betrag;
     });
+    // K/M/N/A Sparschwein: Ohne eigene Einträge zählt die Sparrate aus dem Jahresblatt (Dauerauftrag),
+    // sobald der Monat begonnen hat. Die Rückzahlung des Nachholbedarfs ist kein neu gespartes Geld.
+    const today = parseDate(d.today);
+    const rz = (d.termine || []).find(t => t.konto === 'RUECKZAHLUNG' && t.datum && has(t.betrag));
+    d.years.forEach(Y => Y.months.forEach((mo, i) => {
+      if (has(mo.ruecklage) || !(mo.sparen > 0) || new Date(Y.year, i, 1) > today) return;
+      const back = rz && new Date(Y.year, i, 1) >= new Date(parseDate(rz.datum).getFullYear(), parseDate(rz.datum).getMonth(), 1) ? rz.betrag : 0;
+      mo.ruecklage = Math.max(mo.sparen - back, 0);
+    }));
   }
   function partSpar(mo) {
     const dn = has(mo.spEin) || has(mo.spAus) ? (mo.spEin || 0) - (mo.spAus || 0) : null;
@@ -801,7 +810,7 @@
   }
 
   function upcoming() {
-    const d = state.data; return (d.termine || []).filter(t => t.konto !== 'SPARDOSE' && t.konto !== 'SPARPLAN' && t.konto !== 'BRUTTO' && !PART_KONTO.includes(t.konto) && !/^KREDIT/.test(t.konto || '') && t.konto !== 'BAUSTELLE' && daysBetween(d.today, t.datum) >= 0);
+    const d = state.data; return (d.termine || []).filter(t => t.konto !== 'SPARDOSE' && t.konto !== 'SPARPLAN' && t.konto !== 'BRUTTO' && !PART_KONTO.includes(t.konto) && !/^(KREDIT|RUECKZAHLUNG)/.test(t.konto || '') && !['BAUSTELLE', 'SPARKONTO', 'SPARDOSE_EIN', 'SPARDOSE_AUS', 'RUECKLAGE'].includes(t.konto) && daysBetween(d.today, t.datum) >= 0);
   }
 
   function termItem(t, i) {
@@ -970,7 +979,7 @@
       h += '<div class="pad" style="font-size:15px;color:var(--label2);padding-top:14px">Restschuld noch nicht eingetragen</div>';
     }
     if (!k.done && has(k.rate)) h += cell('Monatliche Rate' + (k.rateCalc ? ' (berechnet)' : ''), k.rate);
-    if (!k.done && p && k.zb && has(p.balZb) && k.zb > parseDate(state.data.today)) h += cell('Restschuld Ende Zinsbindung (' + monthLabel(k.zb) + ')', p.balZb);
+    if (!k.done && p && k.zb && has(p.balZb) && p.balZb > 1 && k.zb > parseDate(state.data.today)) h += cell('Restschuld Ende Zinsbindung (' + monthLabel(k.zb) + ')', p.balZb);
     if (!k.done && k.entSum) h += cell('Dafür fällt weg', -k.entSum) + cell('Unterm Strich pro Monat', k.rate - k.entSum, 'total');
     return h + '</button>';
   }
@@ -1001,7 +1010,7 @@
     const full = has(k.summe) && !k.fromRest;
     if (p && !p.endlos) g += cellText('Letzte Rate', monthLabel(p.end)) + (full ? cellText('Raten bezahlt', p.raten + ' von ' + p.months) : cellText('Raten offen', String(p.months - p.raten)));
     if (g) h += '<div class="group">' + g + '</div>';
-    if (p && k.zb) h += '<div class="group" style="margin-top:12px">' + cellText('Zinsbindung bis', k.zb.toLocaleDateString('de-DE')) + cell('Restschuld dann', p.balZb, 'total') + '</div>';
+    if (p && k.zb) h += '<div class="group" style="margin-top:12px">' + cellText('Zinsbindung bis', k.zb.toLocaleDateString('de-DE')) + (p.balZb > 1 ? cell('Restschuld dann', p.balZb, 'total') : cellText('Restschuld dann', 'abbezahlt')) + '</div>';
     if (p && !p.endlos) h += '<div class="group" style="margin-top:12px">' + (full ? cell('Zinsen bisher', p.zinsBis) : '') + cell('Zinsen ' + (full ? 'insgesamt' : 'ab jetzt bis zum Ende'), p.zins) +
       (full ? cell('Rückzahlung insgesamt', k.summe + p.zins, 'total') : '') + '</div>' +
       (k.zb && !full ? '<div class="sec-f">Gerechnet mit dem heutigen Zins bis zum Ende. Nach der Zinsbindung gilt ein neuer Zinssatz.</div>' : '');
@@ -1179,14 +1188,18 @@ function sparRows() {
   });
 }
 function cardSpar() {
-  const rows = sparRows(); const cur = rows.reduce((a, r) => a + r.cur, 0); const save = rows.reduce((a, r) => a + r.save, 0);
+  const rows = sparRows(); const cur0 = rows.reduce((a, r) => a + r.cur, 0); const save = rows.reduce((a, r) => a + r.save, 0);
+  // Gerundete Einzelbeträge (z. B. 190 € / 12) ergeben sonst 1 Cent Abweichung zur Summe im Blatt
+  const fs = state.data.fixSummen; const cur = fs && has(fs.ausgaben) && Math.abs(fs.ausgaben - cur0) < 0.05 ? fs.ausgaben : cur0;
   return secHead('Sparpotenzial ab Januar 2027') + '<div class="group glass">' +
     '<div class="kpi-cell"><div class="k">' + esc(eur(save)) + '</div><div class="l">weniger pro Monat · ' + esc(eur(save * 12)) + ' im Jahr</div></div>' +
     cell('Ausgaben heute pro Monat', cur) + cell('Ausgaben ab 2027 pro Monat', cur - save, 'total') + '</div>' +
     '<div class="actions"><button class="btn-plain" data-action="spar">Alle Posten und Vorschläge<span class="ms">chevron_right</span></button></div>';
 }
 function sheetSpar() {
-  const rows = sparRows(); const cur = rows.reduce((a, r) => a + r.cur, 0); const save = rows.reduce((a, r) => a + r.save, 0);
+  const rows = sparRows(); const cur0 = rows.reduce((a, r) => a + r.cur, 0); const save = rows.reduce((a, r) => a + r.save, 0);
+  // Gerundete Einzelbeträge (z. B. 190 € / 12) ergeben sonst 1 Cent Abweichung zur Summe im Blatt
+  const fs = state.data.fixSummen; const cur = fs && has(fs.ausgaben) && Math.abs(fs.ausgaben - cur0) < 0.05 ? fs.ausgaben : cur0;
   let h = '<h3>Sparpotenzial ab Januar 2027</h3><div class="amount">' + esc(eur(save)) + '<small> weniger pro Monat</small></div>' +
     '<div class="meta" style="margin-bottom:14px">' + esc(eur(save * 12)) + ' im Jahr · heute ' + esc(eur(cur)) + ' pro Monat</div>';
   [...new Set(['Fällt weg', 'Kündigen', 'Wechseln', 'Prüfen', 'Behalten'].concat(rows.map(r => r.act)))].forEach(a => {
