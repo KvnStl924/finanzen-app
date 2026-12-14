@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-02-f">
+<meta name="app-build" content="2026-12-14-a">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -850,15 +850,31 @@
   function cardSparplan(mo) {
     const s = state.data.sparplan || {};
     if (!has(s.nachholbedarf) && !has(s.rate)) return '';
-    const stand = has(s.stand) ? s.stand : 0;
-    const goal = s.nachholbedarf || 0;
-    const pct = goal ? Math.min(stand / goal, 1) : 0;
-    const paused = !mo.sparen;
+    const d = state.data, goal = s.nachholbedarf || 0, today = parseDate(d.today);
+    // Aktiv, wenn im heutigen Monat gespart wird (Spalte „Sparen“ im Jahresblatt)
+    const ty = d.years.find(y => y.year === today.getFullYear()); const tm = ty && ty.months[today.getMonth()];
+    const paused = !(tm ? tm.sparen : mo.sparen);
+    // Rückzahlung des Nachholbedarfs: App Termine, Konto RUECKZAHLUNG (Datum = erster Monat, Betrag = Rate) + RUECKZAHLUNG_SONDER
+    const t = d.termine || [];
+    const rz = t.find(x => x.konto === 'RUECKZAHLUNG' && x.datum && has(x.betrag));
+    const sonder = t.filter(x => x.konto === 'RUECKZAHLUNG_SONDER' && x.datum && has(x.betrag)).sort((a, b) => a.datum < b.datum ? -1 : 1);
+    const sonderBis = sonder.filter(x => x.datum <= d.today).reduce((a, x) => a + x.betrag, 0);
+    let rate = 0, months = 0, start = null;
+    if (rz) { rate = rz.betrag; start = parseDate(rz.datum); while (new Date(start.getFullYear(), start.getMonth() + months, 1) <= today) months++; }
+    const paid = Math.min(goal, months * rate + sonderBis), offen = Math.max(goal - paid, 0);
+    const pct = goal ? paid / goal : 0;
+    let ende = null;
+    if (rate > 0 && offen > 0) { const first = months > 0 ? months : 0; ende = new Date(start.getFullYear(), start.getMonth() + first + Math.ceil(offen / rate) - 1, 1); }
+    const repar = 50, finanz = Math.max((s.rate || 0) - repar - rate, 0);
     let h = secHead('Sparplan', paused ? '<span class="pill orange"><span class="ms">pause</span>pausiert</span>' : '<span class="pill green"><span class="ms">check</span>aktiv</span>') +
-      '<div class="group glass"><div class="kpi-cell"><div class="k">' + esc(eur(stand)) + '</div><div class="l">auf dem Sparkonto</div></div>' +
+      '<div class="group glass"><div class="kpi-cell"><div class="k">' + esc(eur(offen)) + '</div><div class="l">' + (offen > 0 ? 'noch ans Fixkostenkonto zurückzuzahlen' : 'alles zurückgezahlt') + '</div></div>' +
       '<div class="progress" role="progressbar" aria-valuenow="' + Math.round(pct * 100) + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + (pct * 100) + '%"></i></div>' +
-      '<div class="pad" style="font-size:13px;color:var(--label2)">Nachholen: ' + esc(eur(goal)) + ' (' + esc(eur(s.entnahme)) + ' Entnahme + ' + esc(eur(s.pausiert)) + ' ausgefallene Raten)</div></div>';
-    if (s.rateLabel) h += '<div class="note" style="margin-top:10px"><span class="ms">event_repeat</span><div>' + esc(s.rateLabel) + ': <b>' + esc(eur(s.rate)) + '</b> im Monat (50 € Reparaturen + 75 € Finanzamt)</div></div>';
+      '<div class="pad" style="font-size:13px;color:var(--label2)">' + esc(eur(paid)) + ' von ' + esc(eur(goal)) + ' zurückgezahlt' +
+      (ende ? ' · fertig voraussichtlich ' + esc(monthLabel(ende)) : '') + (months === 0 && start ? ' · Start ' + esc(monthLabel(start)) : '') + '</div>';
+    if (s.rate) h += cell('Reparaturen', repar) + cell('Finanzamt', finanz) + (rate ? cell('Rückzahlung', rate) : '') + cell('Sparen pro Monat', s.rate, 'total');
+    h += '</div>';
+    if (sonder.length) h += secHead('Sonderzahlungen') + '<div class="group glass">' + sonder.map(x => cell(parseDate(x.datum).toLocaleDateString('de-DE') + (x.datum > d.today ? ' (geplant)' : ''), x.betrag)).join('') + '</div>';
+    h += '<div class="note" style="margin-top:10px"><span class="ms">event_repeat</span><div>Zurückzuzahlen sind ' + esc(eur(goal)) + ': ' + esc(eur(s.entnahme)) + ' Entnahme + ' + esc(eur(s.pausiert)) + ' ausgefallene Sparraten. Jeden Monat gehen ' + esc(eur(rate)) + ' davon über den Dauerauftrag zurück.</div></div>';
     return h;
   }
 
