@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-24-b">
+<meta name="app-build" content="2026-12-24-c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1115,7 +1115,11 @@
      STEUER_EINNAHME = Mieteinnahmen, STEUER_HAUS = laufende Kosten (nur der Anteil der Mietwohnung),
      STEUER_MIETE = Rechnungen für die Mietwohnung, STEUER_ARBEIT = Kosten für den Job.
      Was = Titel, Hinweis = kleiner Text dazu, Betrag leer = offen, 01.01. = gilt fürs ganze Jahr. */
-  const ARBEIT_PAUSCHALE = 1230;
+  // Einkommensteuertarif je Jahr (§ 32a EStG, Grundtarif), Arbeitnehmer-Pauschbetrag und Verpflegung pro Tag über 8 Stunden.
+  // Für ein neues Steuerjahr hier eine Zeile ergänzen, sonst zeigt die App keine Schätzung.
+  const STEUER_TARIF = {
+    2026: { g0: 12348, g1: 17799, g2: 69878, g3: 277825, a: 914.51, b: 1400, c: 173.10, d: 2397, e: 1034.87, f: 11135.63, g: 19470.38, pausch: 1230, tag8: 14 }
+  };
   function steuerJahre() {
     const s = new Set((state.data.termine || []).filter(x => /^(STEUER_|LOHNSTEUER$)/.test(x.konto || '') && x.datum).map(x => Number(String(x.datum).slice(0, 4))));
     return [...s].sort((a, b) => a - b);
@@ -1127,7 +1131,7 @@
     const haus = pick('STEUER_HAUS'), rechn = pick('STEUER_MIETE'), arbeit = pick('STEUER_ARBEIT');
     const S = { haus, rechn, arbeit, ein: sum(pick('STEUER_EINNAHME')), hausSum: sum(haus), rechnSum: sum(rechn), arbeitSum: sum(arbeit) };
     S.miete = S.hausSum + S.rechnSum; S.gesamt = S.miete + S.arbeitSum;
-    S.offen = haus.concat(rechn, arbeit).filter(x => !has(x.betrag)).length;
+    S.offen = arbeit.concat(rechn, haus).filter(x => !has(x.betrag)).map(x => x.was);
     return S;
   }
   function steuerItem(x) {
@@ -1151,9 +1155,11 @@
     const segs = [['Mietwohnung: laufende Kosten', S.hausSum], ['Mietwohnung: Rechnungen', S.rechnSum], ['Arbeit', S.arbeitSum]]
       .map((x, i) => ({ n: x[0], v: x[1], c: DONUT_COL[i] })).filter(s => s.v > 0);
     if (segs.length) {
-      h += secHead('Absetzen ' + year, S.offen ? '<span class="pill orange"><span class="ms">edit_note</span>' + S.offen + ' offen</span>' : '') +
+      h += secHead('Absetzen ' + year, S.offen.length ? '<span class="pill orange"><span class="ms">edit_note</span>' + S.offen.length + ' offen</span>' : '') +
         '<div class="group glass donut-card"><div class="donut-wrap">' + donutSvg(segs, eurShort(S.gesamt), 'absetzbar', 'Absetzbare Kosten ' + year) + '</div>' + donutLegend(segs, S.gesamt) + '</div>';
     }
+
+    h += cardSchaetzung(year, S);
 
     if (S.haus.length || S.rechn.length) {
       const ant = ((((state.data.haus || {}).nk || {}).items || [])[0] || {}).anteil;
@@ -1167,7 +1173,7 @@
     }
 
     if (S.arbeit.length) {
-      const pct = Math.min(S.arbeitSum / ARBEIT_PAUSCHALE, 1), mehr = S.arbeitSum - ARBEIT_PAUSCHALE, p = ARBEIT_PAUSCHALE.toLocaleString('de-DE') + ' €';
+      const pausch = (STEUER_TARIF[year] || {}).pausch || 1230, pct = Math.min(S.arbeitSum / pausch, 1), mehr = S.arbeitSum - pausch, p = pausch.toLocaleString('de-DE') + ' €';
       h += secHead('Arbeit') + '<div class="group glass">' + S.arbeit.map(steuerItem).join('') + cell('Zusammen', S.arbeitSum, 'total') +
         '<div class="progress" role="progressbar" aria-valuenow="' + Math.round(pct * 100) + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + (pct * 100) + '%"></i></div>' +
         '<div class="pad" style="font-size:13px;color:var(--label2)">' + (mehr > 0
@@ -1175,6 +1181,56 @@
           : esc(eur(S.arbeitSum)) + ' von ' + p + '. So viel zieht das Finanzamt immer pauschal ab. Erst was darüber liegt, spart zusätzlich Steuern.') + '</div></div>';
     }
     return h + cardLohnsteuer(year);
+  }
+  function tarifSteuer(zve, T) {
+    const x = Math.floor(zve);
+    if (x <= T.g0) return 0;
+    if (x <= T.g1) { const y = (x - T.g0) / 10000; return Math.floor((T.a * y + T.b) * y); }
+    if (x <= T.g2) { const z = (x - T.g1) / 10000; return Math.floor((T.c * z + T.d) * z + T.e); }
+    return Math.floor(x <= T.g3 ? 0.42 * x - T.f : 0.45 * x - T.g);
+  }
+  // Schätzung mit Lohn und Vermietung. mehr = zusätzliche Kosten für die Arbeit (für den Tipp mit den Tagen).
+  function steuerSchaetzung(year, S, mehr) {
+    const T = STEUER_TARIF[year], L = T && lohnsteuerData(year); if (!L) return null;
+    const val = nr => { const r = L.rows.find(x => x.nr === nr); return r ? r.v : 0; };
+    const arbeit = Math.max(T.pausch, S.arbeitSum + (mehr || 0)), ueber = S.ein - S.miete;
+    // Bis 410 € bleibt der Überschuss steuerfrei, bis 820 € teilweise (§ 46 Abs. 3 und 5 EStG)
+    const miete = ueber <= 0 ? ueber : ueber <= 410 ? 0 : ueber < 820 ? 2 * ueber - 820 : ueber;
+    const basis = val('25') * 0.96 + val('26'), kranken = Math.max(basis, Math.min(1900, basis + val('27')));
+    const zve = Math.max(Math.floor(L.brutto - arbeit + miete - val('23a') - kranken - 36), 0), steuer = tarifSteuer(zve, T);
+    return { T, brutto: L.brutto, arbeit, ueber, miete, rente: val('23a'), kranken, zve, steuer, bezahlt: val('4'), diff: steuer - val('4') };
+  }
+  function schaetzText(diff) {
+    const r = Math.round(diff / 10) * 10;
+    return { r, zahl: 'ca. ' + Math.abs(r).toLocaleString('de-DE') + ' €', wort: r > 0 ? 'Nachzahlung' : r < 0 ? 'Erstattung' : 'Nichts nachzuzahlen' };
+  }
+  function cardSchaetzung(year, S) {
+    const E = steuerSchaetzung(year, S); if (!E) return '';
+    const t = schaetzText(E.diff);
+    let tipp = '';
+    if (E.diff > 0 && S.offen.some(x => /über 8 Stunden/.test(x))) {
+      let n = 1; while (n <= 230 && steuerSchaetzung(year, S, n * E.T.tag8).diff > 0) n++;
+      if (n <= 230) tipp = 'Ab etwa <b>' + n + ' Tagen</b> über 8 Stunden unterwegs zahlst du nichts nach.';
+    }
+    return secHead('Schätzung', S.offen.length ? '<span class="pill orange"><span class="ms">edit_note</span>vorläufig</span>' : '') +
+      '<div class="group glass"><div class="kpi-cell"><div class="k"' + (t.r < 0 ? ' style="color:var(--green)"' : '') + '>' + esc(t.zahl) + '</div><div class="l">' + t.wort + ' nach heutigem Stand</div></div>' +
+      cell('Steuer fürs ganze Jahr', E.steuer) + cell('Lohnsteuer schon bezahlt', E.bezahlt) +
+      '<div class="pad" style="font-size:13px;color:var(--label2);padding-top:12px;line-height:1.4">Gerechnet mit Lohn und Vermietung.' + (S.offen.length ? ' Noch nicht dabei: ' + esc(S.offen.join(', ')) + '.' : '') + '</div></div>' +
+      (tipp ? '<div class="note green" style="margin-top:10px"><span class="ms">savings</span><div>' + tipp + '</div></div>' : '') +
+      '<div class="actions"><button class="btn-plain" data-action="steuerrechnung" data-i="' + year + '">So ist gerechnet<span class="ms">chevron_right</span></button></div>';
+  }
+  function sheetSchaetzung(year) {
+    const S = steuerData(year), E = steuerSchaetzung(year, S); if (!E) return '';
+    const t = schaetzText(E.diff);
+    const miete = E.ueber < 0 ? 'Verlust Mietwohnung' : E.ueber > 0 && E.ueber <= 410 ? 'Überschuss Mietwohnung, bis 410 € frei' : E.ueber > 0 && E.ueber < 820 ? 'Überschuss Mietwohnung, teilweise frei' : 'Überschuss Mietwohnung';
+    return '<div class="head">' + tile('calculate', 'var(--purple)') + '<div><h3>So ist gerechnet</h3><div class="meta">Lohn und Vermietung ' + year + '</div></div></div>' +
+      '<div class="amount">' + esc(t.zahl) + '<small> ' + t.wort + '</small></div>' +
+      '<div class="group">' + cell('Bruttolohn', E.brutto) + cell(E.arbeit > E.T.pausch ? 'Kosten für die Arbeit' : 'Pauschale für die Arbeit', -E.arbeit) +
+      (S.ein || S.miete ? cell(miete, E.miete) : '') + cell('Rentenversicherung', -E.rente) + cell('Kranken- und Pflegeversicherung', -E.kranken) + cell('Pauschale Sonderausgaben', -36) +
+      cell('Zu versteuern', E.zve, 'total') + '</div>' +
+      '<div class="group" style="margin-top:12px">' + cell('Steuer laut Tarif ' + year, E.steuer) + cell('Lohnsteuer schon bezahlt', -E.bezahlt) +
+      cell(E.diff > 0 ? 'Nachzahlung' : 'Erstattung', Math.abs(E.diff), 'total') + '</div>' +
+      '<div class="note" style="margin-top:12px"><span class="ms">info</span><div>Das ist eine Schätzung und keine Steuerberatung. Jeder neue Beleg wird sofort mitgerechnet. Von der Krankenversicherung zählen 96 %.</div></div>';
   }
   function sheetSteuerHaus(year) {
     const S = steuerData(year);
@@ -1545,6 +1601,7 @@ function sheetSpar() {
       case 'spar': openSheet(sheetSpar()); break;
       case 'lohnsteuer': openSheet(sheetLohnsteuer(i)); break;
       case 'steuerhaus': openSheet(sheetSteuerHaus(i)); break;
+      case 'steuerrechnung': openSheet(sheetSchaetzung(i)); break;
       case 'taxyear': state.taxYear = i; haptic(4); render('static'); break;
       case 'termin': openSheet(sheetTermin(d.termine[i])); break;
       case 'alltermine': openSheet(sheetAllTermine()); break;
