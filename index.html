@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-14-e">
+<meta name="app-build" content="2026-12-24-a">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -816,7 +816,7 @@
   }
 
   function upcoming() {
-    const d = state.data; return (d.termine || []).filter(t => t.konto !== 'SPARDOSE' && t.konto !== 'SPARPLAN' && t.konto !== 'BRUTTO' && !PART_KONTO.includes(t.konto) && !/^(KREDIT|RUECKZAHLUNG)/.test(t.konto || '') && !['BAUSTELLE', 'SPARKONTO', 'SPARDOSE_EIN', 'SPARDOSE_AUS', 'RUECKLAGE'].includes(t.konto) && daysBetween(d.today, t.datum) >= 0);
+    const d = state.data; return (d.termine || []).filter(t => t.konto !== 'SPARDOSE' && t.konto !== 'SPARPLAN' && t.konto !== 'BRUTTO' && !PART_KONTO.includes(t.konto) && !/^(KREDIT|RUECKZAHLUNG|LOHNSTEUER)/.test(t.konto || '') && !['BAUSTELLE', 'SPARKONTO', 'SPARDOSE_EIN', 'SPARDOSE_AUS', 'RUECKLAGE'].includes(t.konto) && daysBetween(d.today, t.datum) >= 0);
   }
 
   function termItem(t, i) {
@@ -1064,6 +1064,52 @@
     return h.replace('sec-h"', 'sec-h" style="margin-top:4px"');
   }
 
+  /* ---------- Lohnsteuer (App Termine, Konto LOHNSTEUER; Datum = 01.01. des Steuerjahres) ----------
+     Was = „Nr. 22a Bezeichnung“ wie auf der Lohnsteuerbescheinigung, Hinweis = Formular der Steuererklärung.
+     Konto LOHNSTEUER_INFO: Hinweis = „Name: Wert; Name: Wert; Hinweis: Text“. */
+  function lohnsteuerData(year) {
+    const t = (state.data.termine || []).filter(x => String(x.datum || '').slice(0, 4) === String(year));
+    const rows = t.filter(x => x.konto === 'LOHNSTEUER' && has(x.betrag)).map(x => {
+      const m = /^Nr\.\s*(\d+)([a-z]?)\s+(.*)$/.exec(x.was || '');
+      return { nr: m ? m[1] + m[2] : '', ord: m ? Number(m[1]) * 1000 + (m[2] ? m[2].charCodeAt(0) : 0) : 1e9, name: m ? m[3] : x.was, v: x.betrag, form: (x.hinweis || '').trim() || 'Weitere Werte' };
+    }).sort((a, b) => a.ord - b.ord);
+    const val = nr => { const r = rows.find(x => x.nr === nr); return r ? r.v : 0; };
+    const brutto = val('3');
+    if (!rows.length || !(brutto > 0)) return null;
+    const abzug = [['Lohnsteuer', val('4')], ['Solidaritätszuschlag', val('5')], ['Kirchensteuer', val('6')], ['Rentenversicherung', val('23a')],
+      ['Krankenversicherung', val('25')], ['Pflegeversicherung', val('26')], ['Arbeitslosen\u00ADversicherung', val('27')]].filter(x => x[1] > 0);
+    const info = String((t.find(x => x.konto === 'LOHNSTEUER_INFO') || {}).hinweis || '').split(';').map(p => {
+      const i = p.indexOf(':'); return i > 0 ? [p.slice(0, i).trim(), p.slice(i + 1).trim()] : null;
+    }).filter(Boolean);
+    return { year, rows, brutto, lohnsteuer: val('4'), abzug, netto: brutto - abzug.reduce((a, x) => a + x[1], 0), info };
+  }
+  function cardLohnsteuer(year) {
+    const L = lohnsteuerData(year); if (!L) return '';
+    const segs = [['Netto vor Kantine', L.netto]].concat(L.abzug).map((x, i) => ({ n: x[0], v: x[1], c: DONUT_COL[i] || 'var(--gray)' }));
+    const sumRow = '<div class="legend-row" style="border-top:.5px solid var(--sep);padding-top:10px"><span class="dot" style="background:transparent"></span><span class="name"><b>Bruttolohn</b></span>' +
+      '<span class="val">' + esc(eur(L.brutto)) + '</span><span class="pct"></span></div>';
+    return secHead('Lohnsteuer ' + year, '<span class="aside">Hauptjob</span>') + '<div class="group glass donut-card"><div class="donut-wrap">' +
+      donutSvg(segs, Math.round(L.netto / L.brutto * 100) + ' %', 'netto', 'Aufteilung des Bruttolohns ' + year) + '</div>' +
+      donutLegend(segs, L.brutto).replace(/<\/div>$/, sumRow + '</div>') + '</div>' +
+      '<div class="actions"><button class="btn-plain" data-action="lohnsteuer" data-i="' + year + '">Werte für die Steuererklärung<span class="ms">chevron_right</span></button></div>';
+  }
+  function sheetLohnsteuer(year) {
+    const L = lohnsteuerData(year); if (!L) return '';
+    let h = '<div class="head">' + tile('receipt_long', 'var(--orange)') + '<div><h3>Lohnsteuer ' + year + '</h3><div class="meta">Hauptjob, laut Bescheinigung</div></div></div>' +
+      '<div class="amount">' + esc(eur(L.lohnsteuer)) + '<small> bezahlt</small></div>';
+    L.rows.map(r => r.form).filter((f, i, a) => a.indexOf(f) === i).forEach(f => {
+      h += secHead(f) + '<div class="group">' + L.rows.filter(r => r.form === f).map(r => {
+        const p = r.name.split(/,\s+/), sub = [r.nr ? 'Nr. ' + r.nr : '', p.slice(1).join(', ')].filter(Boolean).join(' · ');
+        return '<div class="cell"><span class="two"><span class="t" style="display:block;white-space:normal;overflow:visible">' + esc(p[0].replace('losenvers', 'losen\u00ADvers')) + '</span>' +
+          (sub ? '<span class="s" style="display:block">' + esc(sub) + '</span>' : '') + '</span><span class="val">' + esc(eur(r.v)) + '</span></div>';
+      }).join('') + '</div>';
+    });
+    const facts = L.info.filter(x => x[0] !== 'Hinweis'), note = L.info.find(x => x[0] === 'Hinweis');
+    if (facts.length) h += secHead('Angaben') + '<div class="group">' + facts.map(x => cellText(x[0], x[1])).join('') + '</div>';
+    if (note) h += '<div class="note" style="margin-top:12px"><span class="ms">info</span><div>' + esc(note[1]) + '</div></div>';
+    return h;
+  }
+
   /* ---------- Einkommen ---------- */
   function viewMonate() {
     const d = state.data; const Y = d.years[state.chartYear];
@@ -1089,6 +1135,8 @@
         (steuerBrutto(Y.year) != null ? cell('Brutto', steuerBrutto(Y.year)) : '') + cell('Netto', sum('einnahmen')) + cell('Dauerauftrag Fixkosten', sum('ueberweisung')) +  '' +
         cell('Zum Leben', sum('leben'), 'total') + cell('Ø Zum Leben pro Monat', sum('leben') / filled.length) + partCells(Y) + '</div>';
     }
+
+    h += cardLohnsteuer(Y.year);
 
     // Monatsliste
     h += secHead('Monate') + '<div class="group glass icons">';
@@ -1424,6 +1472,7 @@ function sheetSpar() {
       case 'filter': state.filter = el.dataset.v; haptic(4); render('static'); break;
       case 'fix': openSheet(sheetFix(d.fixkosten[i])); break;
       case 'spar': openSheet(sheetSpar()); break;
+      case 'lohnsteuer': openSheet(sheetLohnsteuer(i)); break;
       case 'termin': openSheet(sheetTermin(d.termine[i])); break;
       case 'alltermine': openSheet(sheetAllTermine()); break;
       case 'kredit': openSheet(sheetKredit(kredite()[i])); break;
