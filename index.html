@@ -3,13 +3,13 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-24-a">
+<meta name="app-build" content="2026-12-24-b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=account_balance,account_balance_wallet,arrow_downward,check,check_circle,chevron_left,chevron_right,close,cloud_off,cottage,directions_car,edit_note,error,event,event_repeat,group,home,info,north_east,pause,payments,pets,play_circle,progress_activity,receipt_long,refresh,savings,schedule,shield,south_west,table_view,undo,wifi&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=account_balance,account_balance_wallet,arrow_downward,calculate,check,check_circle,chevron_left,chevron_right,close,cloud_off,cottage,directions_car,edit_note,error,event,event_repeat,group,home,info,north_east,pause,payments,pets,play_circle,progress_activity,receipt_long,refresh,savings,schedule,shield,south_west,table_view,undo,wifi&display=block" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -337,12 +337,12 @@
   /* ============ Tab Bar (schwebend, Liquid Glass) ============ */
   .tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; pointer-events: none;
-    padding: 0 16px calc(14px + var(--safe-b));
+    padding: 0 10px calc(14px + var(--safe-b));
     transition: transform .5s var(--ease);
   }
   .sheet-open .tabbar { transform: translateY(140%); }
   .tabbar .bar {
-    pointer-events: auto; max-width: 420px; margin: 0 auto; height: 64px; border-radius: 999px;
+    pointer-events: auto; max-width: 460px; margin: 0 auto; height: 64px; border-radius: 999px;
     display: flex; padding: 4px; background: var(--glass-strong);
   }
   .tabbar .lens {
@@ -355,7 +355,7 @@
   @keyframes squish { 35% { scale: 1.12 .9; } }
   .tabbar button {
     flex: 1; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    font-size: 9.5px; font-weight: 600; letter-spacing: -.01em; min-width: 0; color: var(--label); border-radius: 999px;
+    font-size: 9px; font-weight: 600; letter-spacing: -.02em; min-width: 0; white-space: nowrap; color: var(--label); border-radius: 999px;
     transition: color .25s;
   }
   .tabbar button .ms { font-size: 23px; transition: transform .45s var(--spring); }
@@ -445,6 +445,7 @@
     <button data-tab="sparen"><span class="ms">savings</span>Sparen</button>
     <button data-tab="kredite"><span class="ms">account_balance</span>Kredite</button>
     <button data-tab="haus"><span class="ms">cottage</span>Haus</button>
+    <button data-tab="steuer"><span class="ms">calculate</span>Steuer</button>
   </div>
 </nav>
 
@@ -496,7 +497,7 @@
   const tile = (icon, color) => '<span class="tile" style="--tile:' + color + '"><span class="ms">' + icon + '</span></span>';
 
   /* ================= Zustand ================= */
-  const state = { data: null, tab: 'home', y: 0, m: 0, chartYear: 0, chartSel: null, openMonth: null, filter: 'Alle' };
+  const state = { data: null, tab: 'home', y: 0, m: 0, chartYear: 0, chartSel: null, openMonth: null, filter: 'Alle', taxYear: null };
 
   /* ================= Daten laden ================= */
   function steuerBrutto(year) {
@@ -634,13 +635,13 @@
   }
 
   /* ================= Rendering ================= */
-  const TITLES = { home: 'Finanzen', monate: 'Einkommen', fix: 'Fixkosten', sparen: 'Sparen', kredite: 'Kredite', haus: 'Haus & Miete' };
+  const TITLES = { home: 'Finanzen', monate: 'Einkommen', fix: 'Fixkosten', sparen: 'Sparen', kredite: 'Kredite', haus: 'Haus & Miete', steuer: 'Steuer' };
   function render(anim) {
     document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
     moveLens();
     $('#title').textContent = TITLES[state.tab];
     $('#smallTitle').textContent = TITLES[state.tab];
-    const fn = { home: viewHome, monate: viewMonate, fix: viewFix, sparen: viewSparen, kredite: viewKredite, haus: viewHaus }[state.tab];
+    const fn = { home: viewHome, monate: viewMonate, fix: viewFix, sparen: viewSparen, kredite: viewKredite, haus: viewHaus, steuer: viewSteuer }[state.tab];
     const chipX = (document.querySelector('.chips') || {}).scrollLeft || 0; $('#main').innerHTML = '<div class="view' + (anim ? ' ' + anim : '') + '">' + fn() + footer() + '</div>'; const chipNow = document.querySelector('.chips'); if (chipNow) chipNow.scrollLeft = chipX;
     placeThumbs();
     refreshGlass();
@@ -816,7 +817,7 @@
   }
 
   function upcoming() {
-    const d = state.data; return (d.termine || []).filter(t => t.konto !== 'SPARDOSE' && t.konto !== 'SPARPLAN' && t.konto !== 'BRUTTO' && !PART_KONTO.includes(t.konto) && !/^(KREDIT|RUECKZAHLUNG|LOHNSTEUER)/.test(t.konto || '') && !['BAUSTELLE', 'SPARKONTO', 'SPARDOSE_EIN', 'SPARDOSE_AUS', 'RUECKLAGE'].includes(t.konto) && daysBetween(d.today, t.datum) >= 0);
+    const d = state.data; return (d.termine || []).filter(t => t.konto !== 'SPARDOSE' && t.konto !== 'SPARPLAN' && t.konto !== 'BRUTTO' && !PART_KONTO.includes(t.konto) && !/^(KREDIT|RUECKZAHLUNG|LOHNSTEUER|STEUER)/.test(t.konto || '') && !['BAUSTELLE', 'SPARKONTO', 'SPARDOSE_EIN', 'SPARDOSE_AUS', 'RUECKLAGE'].includes(t.konto) && daysBetween(d.today, t.datum) >= 0);
   }
 
   function termItem(t, i) {
@@ -1110,6 +1111,78 @@
     return h;
   }
 
+  /* ---------- Steuer (Daten: App Termine, Datum im Steuerjahr) ----------
+     STEUER_EINNAHME = Mieteinnahmen, STEUER_HAUS = laufende Kosten (nur der Anteil der Mietwohnung),
+     STEUER_MIETE = Rechnungen für die Mietwohnung, STEUER_ARBEIT = Kosten für den Job.
+     Was = Titel, Hinweis = kleiner Text dazu, Betrag leer = offen, 01.01. = gilt fürs ganze Jahr. */
+  const ARBEIT_PAUSCHALE = 1230;
+  function steuerJahre() {
+    const s = new Set((state.data.termine || []).filter(x => /^(STEUER_|LOHNSTEUER$)/.test(x.konto || '') && x.datum).map(x => Number(String(x.datum).slice(0, 4))));
+    return [...s].sort((a, b) => a - b);
+  }
+  function steuerData(year) {
+    const t = (state.data.termine || []).filter(x => /^STEUER_/.test(x.konto || '') && String(x.datum || '').slice(0, 4) === String(year))
+      .sort((a, b) => a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0);
+    const pick = k => t.filter(x => x.konto === k), sum = l => l.reduce((a, x) => a + (x.betrag || 0), 0);
+    const haus = pick('STEUER_HAUS'), rechn = pick('STEUER_MIETE'), arbeit = pick('STEUER_ARBEIT');
+    const S = { haus, rechn, arbeit, ein: sum(pick('STEUER_EINNAHME')), hausSum: sum(haus), rechnSum: sum(rechn), arbeitSum: sum(arbeit) };
+    S.miete = S.hausSum + S.rechnSum; S.gesamt = S.miete + S.arbeitSum;
+    S.offen = haus.concat(rechn, arbeit).filter(x => !has(x.betrag)).length;
+    return S;
+  }
+  function steuerItem(x) {
+    const tag = String(x.datum).slice(5) === '01-01' ? '' : parseDate(x.datum).toLocaleDateString('de-DE');
+    const sub = [tag, x.hinweis].filter(Boolean).join(' · ');
+    return '<div class="cell"><span class="two"><span class="t" style="display:block;white-space:normal;line-height:1.25">' + esc(String(x.was).replace(/([a-zäöüß])versicherung/g, '$1\u00ADversicherung')) + '</span>' +
+      (sub ? '<span class="s" style="display:block;white-space:normal;font-size:13px;line-height:1.3">' + esc(sub) + '</span>' : '') + '</span>' +
+      (has(x.betrag) ? '<span class="val">' + esc(eur(x.betrag)) + '</span>' : '<span class="pill" style="flex:none">offen</span>') + '</div>';
+  }
+  function viewSteuer() {
+    const jahre = steuerJahre();
+    if (!jahre.length) return '<div class="center-state"><span class="ms">calculate</span><h2>Noch nichts für die Steuer eingetragen</h2></div>';
+    if (!jahre.includes(state.taxYear)) state.taxYear = jahre.filter(y => lohnsteuerData(y)).pop() || jahre[jahre.length - 1];
+    const year = state.taxYear, S = steuerData(year);
+    let h = '';
+    if (jahre.length > 1) {
+      h += '<div class="segmented glass refract" data-lg="cap" data-n="' + jahre.length + '" data-sel="' + jahre.indexOf(year) + '"><span class="thumb"></span>' + jahre.map(y =>
+        '<button data-action="taxyear" data-i="' + y + '" class="' + (y === year ? 'on' : '') + '">' + y + '</button>').join('') + '</div>';
+    }
+
+    const segs = [['Mietwohnung: laufende Kosten', S.hausSum], ['Mietwohnung: Rechnungen', S.rechnSum], ['Arbeit', S.arbeitSum]]
+      .map((x, i) => ({ n: x[0], v: x[1], c: DONUT_COL[i] })).filter(s => s.v > 0);
+    if (segs.length) {
+      h += secHead('Absetzen ' + year, S.offen ? '<span class="pill orange"><span class="ms">edit_note</span>' + S.offen + ' offen</span>' : '') +
+        '<div class="group glass donut-card"><div class="donut-wrap">' + donutSvg(segs, eurShort(S.gesamt), 'absetzbar', 'Absetzbare Kosten ' + year) + '</div>' + donutLegend(segs, S.gesamt) + '</div>';
+    }
+
+    if (S.haus.length || S.rechn.length) {
+      const ant = ((((state.data.haus || {}).nk || {}).items || [])[0] || {}).anteil;
+      h += secHead('Mietwohnung') + '<div class="group glass">' + S.rechn.slice().reverse().map(steuerItem).join('') +
+        (S.haus.length ? '<button class="cell" data-action="steuerhaus" data-i="' + year + '"><span class="two"><span class="t" style="display:block">Laufende Kosten</span>' +
+          '<span class="s" style="display:block;white-space:normal;font-size:13px;line-height:1.3">Zinsen, Abschreibung, Gas, Wasser und mehr</span></span>' +
+          '<span class="val">' + esc(eur(S.hausSum)) + '</span><span class="ms chev">chevron_right</span></button>' : '') +
+        cell('Absetzbar', S.miete, 'total') +
+        (S.ein ? cell('Mieteinnahmen', S.ein) + cell(S.ein >= S.miete ? 'Überschuss' : 'Verlust', Math.abs(S.ein - S.miete)) : '') + '</div>' +
+        '<div class="sec-f">Rechnungen nur für die Mietwohnung zählen voll. Bei Kosten fürs ganze Haus zählt ihr Anteil' + (has(ant) ? ' von ' + Math.round(ant * 100) + '\u00A0%' : '') + '.</div>';
+    }
+
+    if (S.arbeit.length) {
+      const pct = Math.min(S.arbeitSum / ARBEIT_PAUSCHALE, 1), mehr = S.arbeitSum - ARBEIT_PAUSCHALE, p = ARBEIT_PAUSCHALE.toLocaleString('de-DE') + ' €';
+      h += secHead('Arbeit') + '<div class="group glass">' + S.arbeit.map(steuerItem).join('') + cell('Zusammen', S.arbeitSum, 'total') +
+        '<div class="progress" role="progressbar" aria-valuenow="' + Math.round(pct * 100) + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + (pct * 100) + '%"></i></div>' +
+        '<div class="pad" style="font-size:13px;color:var(--label2)">' + (mehr > 0
+          ? esc(eur(mehr)) + ' über der Pauschale von ' + p + '. Dieser Teil spart dir zusätzlich Steuern.'
+          : esc(eur(S.arbeitSum)) + ' von ' + p + '. So viel zieht das Finanzamt immer pauschal ab. Erst was darüber liegt, spart zusätzlich Steuern.') + '</div></div>';
+    }
+    return h + cardLohnsteuer(year);
+  }
+  function sheetSteuerHaus(year) {
+    const S = steuerData(year);
+    const rows = S.haus.slice().sort((a, b) => (has(b.betrag) ? b.betrag : -1) - (has(a.betrag) ? a.betrag : -1));
+    return '<div class="head">' + tile('cottage', 'var(--blue)') + '<div><h3>Laufende Kosten</h3><div class="meta">Mietwohnung ' + year + '</div></div></div>' +
+      '<div class="amount">' + esc(eur(S.hausSum)) + '<small> absetzbar</small></div><div class="group">' + rows.map(steuerItem).join('') + '</div>';
+  }
+
   /* ---------- Einkommen ---------- */
   function viewMonate() {
     const d = state.data; const Y = d.years[state.chartYear];
@@ -1135,8 +1208,6 @@
         (steuerBrutto(Y.year) != null ? cell('Brutto', steuerBrutto(Y.year)) : '') + cell('Netto', sum('einnahmen')) + cell('Dauerauftrag Fixkosten', sum('ueberweisung')) +  '' +
         cell('Zum Leben', sum('leben'), 'total') + cell('Ø Zum Leben pro Monat', sum('leben') / filled.length) + partCells(Y) + '</div>';
     }
-
-    h += cardLohnsteuer(Y.year);
 
     // Monatsliste
     h += secHead('Monate') + '<div class="group glass icons">';
@@ -1473,6 +1544,8 @@ function sheetSpar() {
       case 'fix': openSheet(sheetFix(d.fixkosten[i])); break;
       case 'spar': openSheet(sheetSpar()); break;
       case 'lohnsteuer': openSheet(sheetLohnsteuer(i)); break;
+      case 'steuerhaus': openSheet(sheetSteuerHaus(i)); break;
+      case 'taxyear': state.taxYear = i; haptic(4); render('static'); break;
       case 'termin': openSheet(sheetTermin(d.termine[i])); break;
       case 'alltermine': openSheet(sheetAllTermine()); break;
       case 'kredit': openSheet(sheetKredit(kredite()[i])); break;
@@ -1529,7 +1602,7 @@ function sheetSpar() {
       ptr.querySelector('.ms').style.animation = 'spin .9s linear infinite'; haptic(10); load(true);
     } else if (pulling) { ptr.style.transition = 'height .3s var(--ease)'; ptr.style.height = '0'; }
     pulling = false;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { const order = ['home','monate','fix','sparen','kredite','haus']; const j = order.indexOf(state.tab) + (dx < 0 ? 1 : -1); if (j >= 0 && j < order.length) { state.tab = order[j]; haptic(8); render(dx < 0 ? 'from-r' : 'from-l'); window.scrollTo(0, 0); } }
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { const order = ['home','monate','fix','sparen','kredite','haus','steuer']; const j = order.indexOf(state.tab) + (dx < 0 ? 1 : -1); if (j >= 0 && j < order.length) { state.tab = order[j]; haptic(8); render(dx < 0 ? 'from-r' : 'from-l'); window.scrollTo(0, 0); } }
   }, { passive: true });
   function ptrDone() {
     ptr.style.transition = 'height .35s var(--ease)'; ptr.style.height = '0';
