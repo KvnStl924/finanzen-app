@@ -2,8 +2,8 @@
 // Netz zuerst: ist Internet da, kommt immer die neueste Oberfläche.
 // Ohne Internet startet die zuletzt geladene Version aus dem Cache.
 // Datenanfragen (andere Adresse) werden nicht gecacht.
-const CACHE = 'finanzen-v27';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'finanzen-v28';
+const SHELL = ['./', 'index.html', 'kern.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -35,7 +35,7 @@ self.addEventListener('fetch', (event) => {
       } catch (e) {
         const hit = await cache.match(req, { ignoreSearch: true });
         if (hit) return hit;
-        if (req.mode === 'navigate') {
+        if (req.mode === 'navigate' && !url.pathname.includes('/alt/')) {
           const shell = await cache.match('index.html');
           if (shell) return shell;
         }
