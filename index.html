@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-26-d">
+<meta name="app-build" content="2026-12-26-e">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-26-d"></script>
+<script src="kern.js?v=2026-12-26-e"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -1908,7 +1908,7 @@ function sheetSpar() {
     return `Du hilfst mir, meine Zahlen in meine App „${KI_APP}“ einzutragen. Ich schicke dir Fotos (Lohnzettel, Rechnungen, Verträge, Kontoauszüge) oder schreibe dir Zahlen einfach auf. Heute ist der ${parseDate(heute()).toLocaleDateString('de-DE')}.
 
 So gehst du vor:
-1. Habe ich dir noch nichts geschickt, bitte mich kurz darum.
+1. Habe ich dir noch nichts geschickt, bitte mich kurz darum. Sag mir dazu: Bei Kontoauszügen erkennst du Regelmäßiges am besten, wenn ich dir mehrere Monate schicke, am besten das ganze Jahr. Eine einfache Liste reicht auch.
 2. Lies alles genau. Bei Kontoauszügen und Fotos vom Konto gehst du jede einzelne Zeile durch, auch kleine Beträge. Überspring keine.
 3. Erfinde nichts. Ist etwas unleserlich oder unklar, frag mich, aber alles gesammelt in einer Nachricht.
 4. Wenn alles klar ist, schreib zuerst kurz auf, welche Abbuchungen du weggelassen hast. Danach kommt genau ein Codeblock im Format unten, mit allem auf einmal. Lass Bereiche und Felder weg, zu denen du nichts weißt.
@@ -1918,7 +1918,9 @@ Regeln:
 - Beträge als Zahl mit Punkt, ohne Eurozeichen: 1234.56
 - Datum als JJJJ-MM-TT, Monat als JJJJ-MM
 - fixkosten: alles, was regelmäßig abgeht. Dazu gehören Miete, Strom, Gas, Wasser, Internet, Handy, jede Versicherung, jedes Abo (Streaming, Musik, Apps, Cloud, Fitness), Mitgliedschaften, Rundfunkbeitrag, Kreditraten und Steuern fürs Auto. Das gilt auch, wenn es über PayPal, Klarna, Apple, Google oder eine Kreditkarte läuft. Nicht dazu gehören Einkäufe, Tanken, Restaurants, Bargeld und Umbuchungen auf eigene Konten.
-- Bei fixkosten ist "betrag" der Betrag einer Zahlung, "rhythmus" sagt, wie oft. Nicht selbst auf den Monat umrechnen, das macht die App. Bei Abos und Handy nimmst du "monatlich", wenn nichts anderes dasteht, bei allem anderen fragst du im Zweifel. "art" ist "Ausgabe", oder "Eingang", wenn mir jemand regelmäßig etwas dazugibt. "ab" ist immer der Monat, in dem die Zahlung auf dem Foto steht: Bei einer Abbuchung vom 05.11.2026 also "2026-11", nicht der heutige Monat. Steht dieselbe Zahlung in mehreren Monaten, nimm den frühesten. Nur wenn kein Monat zu erkennen ist, lass "ab" weg.
+- Bei fixkosten ist "betrag" der Betrag einer Zahlung, "rhythmus" sagt, wie oft. Nicht selbst auf den Monat umrechnen, das macht die App. Bei Abos und Handy nimmst du "monatlich", wenn nichts anderes dasteht, bei allem anderen fragst du im Zweifel. "art" ist "Ausgabe", oder "Eingang", wenn mir jemand regelmäßig etwas dazugibt. "ab" ist immer der Monat, in dem die Zahlung auf dem Foto steht: Bei einer Abbuchung vom 05.11.2026 also "2026-11", nicht der heutige Monat. Nur wenn kein Monat zu erkennen ist, lass "ab" weg.
+- Siehst du mehrere Monate, vergleiche sie. Dieselbe Zahlung in mehreren Monaten ist ein Eintrag, "ab" ist dann der früheste Monat. Ändert sich der Betrag auf Dauer, mach für jeden Betrag einen eigenen Eintrag mit genau demselben Namen und dem Monat, ab dem er gilt. Schwankt er jeden Monat, nimm den üblichen Betrag und sag es mir.
+- "bis" nur, wenn eine Zahlung aufgehört hat: der Monat der letzten Abbuchung. Das gilt, wenn sie danach fehlt, obwohl du die folgenden Monate vor dir hast. Bei vierteljährlichen oder jährlichen Zahlungen nur, wenn die nächste fällige fehlt. Sonst lass "bis" weg.
 - lohn: ein Eintrag je Lohnzettel. "netto" ist der Betrag, der überwiesen wird. "job" ist "Hauptjob" oder "Nebenjob". "ausgezahlt_am" ist der Tag der Auszahlung, falls er dort steht.
 - kredite: nur Kredite mit Laufzeit oder Restschuld. Trage die Monatsrate zusätzlich bei fixkosten mit der Kategorie "Finanzierung" ein.
 - termine: einmalige Zahlungen, die noch kommen.
@@ -1933,7 +1935,8 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
 \`\`\`json
 {
   "app": "meine-finanzen",
-  "fixkosten": [{ "name": "Miete", "betrag": 800.00, "rhythmus": "monatlich", "kategorie": "Wohnen", "art": "Ausgabe", "ab": "2027-01", "notiz": "" }],
+  "fixkosten": [{ "name": "Miete", "betrag": 800.00, "rhythmus": "monatlich", "kategorie": "Wohnen", "art": "Ausgabe", "ab": "2026-01", "notiz": "" },
+    { "name": "Musik-Abo", "betrag": 10.99, "rhythmus": "monatlich", "kategorie": "Abo", "art": "Ausgabe", "ab": "2026-01", "bis": "2026-07" }],
   "lohn": [{ "monat": "2027-01", "ausgezahlt_am": "2027-01-28", "job": "Hauptjob", "netto": 2100.00, "brutto": 3000.00 }],
   "kredite": [{ "name": "Autokredit", "summe": 10000.00, "rate": 230.29, "zins_prozent": 5.0, "laufzeit_monate": 48, "erste_rate": "2026-05-15", "restschuld": 9000.00, "restschuld_vom": "2026-12-31" }],
   "termine": [{ "datum": "2027-02-15", "was": "Reifenwechsel", "betrag": 60.00, "notiz": "" }],
@@ -1961,22 +1964,34 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
     const nein = (g, t, zu) => out.push({ g, t: t || 'Ohne Namen', s: zu, zu }), tag = (w, t) => { if (w.einst.tabs[t] === false) w.einst.tabs[t] = true; };
     const doppelt = (konto, d, was, b) => st.termine.some(t => t.konto === konto && t.datum === d && kiName(t.was) === kiName(was) && t.betrag === b);
     // Fixkosten
-    const gesehen = {};
-    liste('fixkosten').forEach(x => {
+    const gesehen = {}, sim = {}, fixL = liste('fixkosten'), erstes = {}; fixL.forEach((x, i) => { const n = kiName(x.name || ''); if (!(n in erstes)) erstes[n] = i; });
+    const plusMon = (k, n) => { const p = k.split('-').map(Number), d = new Date(p[0], p[1] - 1 + n, 1); return Kern.ym(d.getFullYear(), d.getMonth()); };
+    // Gleiche Namen zusammen und nach Beginn sortiert, damit Preisänderungen in der richtigen Reihenfolge dazukommen
+    fixL.sort((a, b) => erstes[kiName(a.name || '')] - erstes[kiName(b.name || '')] || (kiMonat(a.ab) < kiMonat(b.ab) ? -1 : 1));
+    fixL.forEach((x, nr) => {
       const n = kiText(x.name), b = kiZahl(x.betrag), rh = (kiText(x.rhythmus) || 'monatlich').toLowerCase(), teil = KI_TEILER[rh], g = 'Fixkosten';
       if (!n) return nein(g, '', 'Der Name fehlt'); if (b === null || b < 0) return nein(g, n, 'Der Betrag fehlt oder ist ungültig'); if (!teil) return nein(g, n, '„' + rh + '“ kennt die App nicht');
       const mon = b / teil, da = st.fix.find(f => kiName(f.name) === kiName(n)), ab = abAlle || kiMonat(x.ab) || naechster(), gk = kiName(n) + '|' + ab;
       if (gesehen[gk]) return nein(g, n, 'Kommt in der Antwort doppelt vor'); gesehen[gk] = 1;
-      const a = da && Kern.gueltig(da.werte, ab), typ = /eingang/i.test(x.art) ? 'Eingang' : 'Ausgabe';
-      const gleich = a && a.aktiv !== false && Math.abs((a.betrag || 0) - mon) < 0.005;
-      out.push({ g, t: da ? da.name : n, s: [teil !== 1 ? eur(b) + ' ' + rh : '', typ === 'Eingang' && !da ? 'Geld, das reinkommt' : '', da ? '' : kiText(x.kategorie, 40) || 'Sonstiges', 'ab ' + monatText(ab), gleich ? 'steht schon so drin' : da && !a && da.werte.length ? 'bisher erst ab ' + monatText(da.werte[0].ab) : ''].filter(Boolean).join(' · '), v: mon, ab, ohneMonat: !abAlle && !kiMonat(x.ab), proM: teil !== 1, alt: a && !gleich ? a.betrag : null, an: !gleich, aus: gleich,
+      const L0 = sim[kiName(n)] = sim[kiName(n)] || klon(da ? da.werte : []), a = Kern.gueltig(L0, ab), typ = /eingang/i.test(x.art) ? 'Eingang' : 'Ausgabe', gl = (p, b2) => Math.abs((p || 0) - b2) < 0.005;
+      const bis = kiMonat(x.bis), folgt = fixL[nr + 1] && kiName(fixL[nr + 1].name || '') === kiName(n) ? kiMonat(fixL[nr + 1].ab) : '';
+      // Eine vierteljährliche oder jährliche Zahlung gilt noch für den bezahlten Zeitraum. Geht es direkt mit einem neuen Betrag weiter, ist es kein Ende.
+      let ende = bis && bis >= ab ? plusMon(bis, Math.max(1, Math.round(teil))) : ''; if (ende && folgt && folgt <= ende) ende = '';
+      const anwenden = L => {
+        const erst = L[0], g0 = Kern.gueltig(L, ab), eq = (p, q) => p.betrag === q.betrag && (p.aktiv !== false) === q.aktiv;
+        if (erst && ab < erst.ab && gl(erst.betrag, mon) && erst.aktiv !== false) erst.ab = ab; // galt bisher erst später: Beginn vorziehen
+        else if (!(g0 && g0.aktiv !== false && gl(g0.betrag, mon))) wertSetzen(L, { ab, betrag: mon, ist: null, aktiv: true }, eq);
+        if (!ende) return;
+        for (let i = L.length - 1; i >= 0; i--) if (L[i].ab > ende && L[i].aktiv !== false && gl(L[i].betrag, mon) && !L.some(q => q.aktiv === false && q.ab >= ab && q.ab < L[i].ab)) L.splice(i, 1);
+        const g1 = Kern.gueltig(L, ende); if (g1 && g1.aktiv !== false && !(g1.ab === ende && !gl(g1.betrag, mon))) wertSetzen(L, { ab: ende, betrag: mon, ist: null, aktiv: false }, eq);
+      };
+      const vor = JSON.stringify(L0), aktivA = a && a.aktiv !== false; const altB = aktivA && !gl(a.betrag, mon) ? a.betrag : null; anwenden(L0); const gleich = !!da && vor === JSON.stringify(L0);
+      out.push({ g, t: da ? da.name : n, s: [teil !== 1 ? eur(b) + ' ' + rh : '', typ === 'Eingang' && !da ? 'Geld, das reinkommt' : '', da ? '' : kiText(x.kategorie, 40) || 'Sonstiges', 'ab ' + monatText(ab), gleich ? 'steht schon so drin' : da && !a && da.werte.length ? 'bisher erst ab ' + monatText(da.werte[0].ab) : ''].filter(Boolean).join(' · '),
+        endet: ende && Kern.gueltig(L0, ende).aktiv === false ? 'endet nach ' + monatText(plusMon(ende, -1)) : '', v: mon, ab, ohneMonat: !abAlle && !kiMonat(x.ab), proM: teil !== 1, alt: gleich ? null : altB, an: !gleich, aus: gleich,
         tun(w) {
-          const f = w.fix.find(q => kiName(q.name) === kiName(n)), neu = { ab, betrag: mon, ist: null, aktiv: true }, erst = f && f.werte[0];
-          // Galt derselbe Betrag bisher erst später, wird nur sein Beginn vorgezogen
-          if (erst && ab < erst.ab && Math.abs((erst.betrag || 0) - mon) < 0.005 && erst.aktiv !== false) erst.ab = ab;
-          else if (f) wertSetzen(f.werte, neu, (p, q) => p.betrag === q.betrag && p.aktiv !== false);
-          else w.fix.push({ id: 'k' + Date.now().toString(36) + w.fix.length, name: n, kategorie: kiText(x.kategorie, 40) || 'Sonstiges', konto: '', typ, status: kiText(x.notiz, 400), rhythmus: teil !== 1 ? rh + ' ' + eur(b) : 'monatlich', werte: [neu] });
-          tag(w, 'fix');
+          let f = w.fix.find(q => kiName(q.name) === kiName(n));
+          if (!f) { f = { id: 'k' + Date.now().toString(36) + w.fix.length, name: n, kategorie: kiText(x.kategorie, 40) || 'Sonstiges', konto: '', typ, status: kiText(x.notiz, 400), rhythmus: teil !== 1 ? rh + ' ' + eur(b) : 'monatlich', werte: [] }; w.fix.push(f); }
+          anwenden(f.werte); tag(w, 'fix');
         } });
     });
     // Lohn: mehrere Lohnzettel für denselben Monat gehören zusammen
@@ -2025,7 +2040,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
   let kiListe = [], kiEingabe = '', kiDaten = null;
   function sheetKi(fehler) {
     openSheet('<h3>Mit KI eintragen</h3><div class="meta" style="margin:4px 0 16px">Fotos oder Stichworte rein, fertige Einträge raus. Geht mit ChatGPT, Claude oder Gemini.</div><div class="group">' +
-      schritt(1, 'Kopiere den Auftrag für die KI.') + schritt(2, 'Füge ihn in einem neuen Chat ein. Schick Fotos dazu oder schreib einfach: „Miete 800, Strom 95, Netflix 14“.') + schritt(3, 'Kopiere die ganze Antwort der KI und füge sie hier ein.') + '</div>' +
+      schritt(1, 'Kopiere den Auftrag für die KI.') + schritt(2, 'Füge ihn in einem neuen Chat ein. Schick Fotos dazu, bei Kontoauszügen am besten vom ganzen Jahr. Oder schreib einfach: „Miete 800, Strom 95, Netflix 14“.') + schritt(3, 'Kopiere die ganze Antwort der KI und füge sie hier ein.') + '</div>' +
       '<button class="btn-voll" data-action="kikopie">Auftrag kopieren</button><div class="group" style="margin-top:18px"><label class="cell ff lang"><span class="fl">Antwort der KI</span><textarea id="kiText" rows="4" placeholder="Hier einfügen" autocapitalize="off" autocorrect="off" spellcheck="false">' + esc(kiEingabe) + '</textarea></label></div>' +
       '<div class="err" id="fErr">' + esc(fehler || '') + '</div><button class="btn-voll" data-action="kiweiter">Weiter</button>' +
       '<div class="sec-f">Gespeichert wird erst, wenn du die Liste geprüft hast. Was du der KI schickst, geht an deren Anbieter. Deck Kontonummern und Steuernummern auf Fotos am besten ab.</div>');
@@ -2052,7 +2067,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
         h += '<div class="group" style="margin-bottom:10px"><label class="cell ff"><span class="fl">Gilt ab<small>' + (M.length > 1 ? 'verschiedene Monate, hier für alle gleich setzen' : 'für alle Fixkosten hier') + '</small></span><input type="month" id="kiAb" value="' + (M.length === 1 ? M[0] : '') + '"></label></div>' +
           (F.some(x => x.ohneMonat) ? '<div class="sec-f" style="color:var(--orange);margin-top:0">Die KI hat keinen Monat genannt. Prüfe, ob er stimmt.</div>' : '');
       }
-      h += '<div class="group">' + kiListe.map((x, i) => x.g !== g ? '' : '<label class="cell kiz"><span class="two"><span class="t" style="display:block;white-space:normal">' + esc(x.t) + '</span><span class="s" style="display:block;white-space:normal' + (x.zu ? ';color:var(--orange)' : '') + '">' + esc(x.s) + '</span></span>' +
+      h += '<div class="group">' + kiListe.map((x, i) => x.g !== g ? '' : '<label class="cell kiz"><span class="two"><span class="t" style="display:block;white-space:normal">' + esc(x.t) + '</span><span class="s" style="display:block;white-space:normal' + (x.zu ? ';color:var(--orange)' : '') + '">' + esc(x.s) + '</span>' + (x.endet ? '<span class="s" style="display:block;white-space:normal;color:var(--orange)">' + esc(x.endet) + '</span>' : '') + '</span>' +
         (x.zu ? '' : '<span class="val">' + (has(x.v) ? esc(eur(x.v)) : 'offen') + (x.proM ? '<small>im Monat</small>' : '') + (has(x.alt) ? '<small>bisher ' + esc(eur(x.alt)) + '</small>' : '') + '</span><input type="checkbox" class="schalter" data-ki="' + i + '"' + (x.an ? ' checked' : '') + '>') + '</label>').join('') + '</div>';
     });
     openSheet(h + '<button class="btn-voll" style="margin-top:18px" data-action="kiok"' + (n ? '' : ' disabled') + '><span id="kiN">' + kiKnopf(n) + '</span></button><button class="btn-voll zwei" data-action="ki">Zurück</button>');
