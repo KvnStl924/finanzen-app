@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-26-c">
+<meta name="app-build" content="2026-12-26-d">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-26-c"></script>
+<script src="kern.js?v=2026-12-26-d"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -1908,15 +1908,17 @@ function sheetSpar() {
     return `Du hilfst mir, meine Zahlen in meine App „${KI_APP}“ einzutragen. Ich schicke dir Fotos (Lohnzettel, Rechnungen, Verträge, Kontoauszüge) oder schreibe dir Zahlen einfach auf. Heute ist der ${parseDate(heute()).toLocaleDateString('de-DE')}.
 
 So gehst du vor:
-1. Lies alles genau. Erfinde und schätze nichts. Ist ein Betrag unleserlich oder unklar, frag mich zuerst.
-2. Habe ich dir noch nichts geschickt, bitte mich kurz darum.
-3. Wenn alles klar ist, antworte mit genau einem Codeblock im Format unten. Lass Bereiche und Felder weg, zu denen du nichts weißt.
-4. Schreib keine Kontonummern, Steuernummern, Adressen oder Geburtsdaten in den Codeblock.
+1. Habe ich dir noch nichts geschickt, bitte mich kurz darum.
+2. Lies alles genau. Bei Kontoauszügen und Fotos vom Konto gehst du jede einzelne Zeile durch, auch kleine Beträge. Überspring keine.
+3. Erfinde nichts. Ist etwas unleserlich oder unklar, frag mich, aber alles gesammelt in einer Nachricht.
+4. Wenn alles klar ist, schreib zuerst kurz auf, welche Abbuchungen du weggelassen hast. Danach kommt genau ein Codeblock im Format unten, mit allem auf einmal. Lass Bereiche und Felder weg, zu denen du nichts weißt.
+5. Schreib keine Kontonummern, Steuernummern, Adressen oder Geburtsdaten in den Codeblock.
 
 Regeln:
 - Beträge als Zahl mit Punkt, ohne Eurozeichen: 1234.56
 - Datum als JJJJ-MM-TT, Monat als JJJJ-MM
-- fixkosten: alles, was regelmäßig abgeht. "betrag" ist der Betrag einer Zahlung, "rhythmus" sagt, wie oft. Nicht selbst auf den Monat umrechnen, das macht die App. "art" ist "Ausgabe", oder "Eingang", wenn mir jemand regelmäßig etwas dazugibt. "ab" nur, wenn der Betrag erst ab einem bestimmten Monat gilt.
+- fixkosten: alles, was regelmäßig abgeht. Dazu gehören Miete, Strom, Gas, Wasser, Internet, Handy, jede Versicherung, jedes Abo (Streaming, Musik, Apps, Cloud, Fitness), Mitgliedschaften, Rundfunkbeitrag, Kreditraten und Steuern fürs Auto. Das gilt auch, wenn es über PayPal, Klarna, Apple, Google oder eine Kreditkarte läuft. Nicht dazu gehören Einkäufe, Tanken, Restaurants, Bargeld und Umbuchungen auf eigene Konten.
+- Bei fixkosten ist "betrag" der Betrag einer Zahlung, "rhythmus" sagt, wie oft. Nicht selbst auf den Monat umrechnen, das macht die App. Bei Abos und Handy nimmst du "monatlich", wenn nichts anderes dasteht, bei allem anderen fragst du im Zweifel. "art" ist "Ausgabe", oder "Eingang", wenn mir jemand regelmäßig etwas dazugibt. "ab" ist immer der Monat, in dem die Zahlung auf dem Foto steht: Bei einer Abbuchung vom 05.11.2026 also "2026-11", nicht der heutige Monat. Steht dieselbe Zahlung in mehreren Monaten, nimm den frühesten. Nur wenn kein Monat zu erkennen ist, lass "ab" weg.
 - lohn: ein Eintrag je Lohnzettel. "netto" ist der Betrag, der überwiesen wird. "job" ist "Hauptjob" oder "Nebenjob". "ausgezahlt_am" ist der Tag der Auszahlung, falls er dort steht.
 - kredite: nur Kredite mit Laufzeit oder Restschuld. Trage die Monatsrate zusätzlich bei fixkosten mit der Kategorie "Finanzierung" ein.
 - termine: einmalige Zahlungen, die noch kommen.
@@ -1954,7 +1956,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
     return null;
   }
   // Macht aus der Antwort der KI eine Liste von Einträgen: { g: Gruppe, t: Titel, s: Beschreibung, v: Wert, alt, an, zu: Grund, tun(w) }
-  function kiLesen(j, st) {
+  function kiLesen(j, st, abAlle) {
     const out = [], liste = k => (Array.isArray(j[k]) ? j[k] : []).filter(x => x && typeof x === 'object').slice(0, 200), dt = iso => parseDate(iso).toLocaleDateString('de-DE');
     const nein = (g, t, zu) => out.push({ g, t: t || 'Ohne Namen', s: zu, zu }), tag = (w, t) => { if (w.einst.tabs[t] === false) w.einst.tabs[t] = true; };
     const doppelt = (konto, d, was, b) => st.termine.some(t => t.konto === konto && t.datum === d && kiName(t.was) === kiName(was) && t.betrag === b);
@@ -1963,13 +1965,16 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
     liste('fixkosten').forEach(x => {
       const n = kiText(x.name), b = kiZahl(x.betrag), rh = (kiText(x.rhythmus) || 'monatlich').toLowerCase(), teil = KI_TEILER[rh], g = 'Fixkosten';
       if (!n) return nein(g, '', 'Der Name fehlt'); if (b === null || b < 0) return nein(g, n, 'Der Betrag fehlt oder ist ungültig'); if (!teil) return nein(g, n, '„' + rh + '“ kennt die App nicht');
-      if (gesehen[kiName(n)]) return nein(g, n, 'Kommt in der Antwort doppelt vor'); gesehen[kiName(n)] = 1;
-      const mon = b / teil, da = st.fix.find(f => kiName(f.name) === kiName(n)), ab = kiMonat(x.ab) || naechster(), a = da && Kern.gueltig(da.werte, ab), typ = /eingang/i.test(x.art) ? 'Eingang' : 'Ausgabe';
+      const mon = b / teil, da = st.fix.find(f => kiName(f.name) === kiName(n)), ab = abAlle || kiMonat(x.ab) || naechster(), gk = kiName(n) + '|' + ab;
+      if (gesehen[gk]) return nein(g, n, 'Kommt in der Antwort doppelt vor'); gesehen[gk] = 1;
+      const a = da && Kern.gueltig(da.werte, ab), typ = /eingang/i.test(x.art) ? 'Eingang' : 'Ausgabe';
       const gleich = a && a.aktiv !== false && Math.abs((a.betrag || 0) - mon) < 0.005;
-      out.push({ g, t: da ? da.name : n, s: [teil !== 1 ? eur(b) + ' ' + rh : '', typ === 'Eingang' && !da ? 'Geld, das reinkommt' : '', gleich ? 'steht schon so drin' : (da || x.ab) ? 'ab ' + monatText(ab) : kiText(x.kategorie, 40) || 'Sonstiges'].filter(Boolean).join(' · '), v: mon, proM: teil !== 1, alt: a && !gleich ? a.betrag : null, an: !gleich, aus: gleich,
+      out.push({ g, t: da ? da.name : n, s: [teil !== 1 ? eur(b) + ' ' + rh : '', typ === 'Eingang' && !da ? 'Geld, das reinkommt' : '', da ? '' : kiText(x.kategorie, 40) || 'Sonstiges', 'ab ' + monatText(ab), gleich ? 'steht schon so drin' : da && !a && da.werte.length ? 'bisher erst ab ' + monatText(da.werte[0].ab) : ''].filter(Boolean).join(' · '), v: mon, ab, ohneMonat: !abAlle && !kiMonat(x.ab), proM: teil !== 1, alt: a && !gleich ? a.betrag : null, an: !gleich, aus: gleich,
         tun(w) {
-          const f = da && w.fix.find(q => q.id === da.id); const neu = { ab, betrag: mon, ist: null, aktiv: true };
-          if (f) wertSetzen(f.werte, neu, (p, q) => p.betrag === q.betrag && p.aktiv !== false);
+          const f = w.fix.find(q => kiName(q.name) === kiName(n)), neu = { ab, betrag: mon, ist: null, aktiv: true }, erst = f && f.werte[0];
+          // Galt derselbe Betrag bisher erst später, wird nur sein Beginn vorgezogen
+          if (erst && ab < erst.ab && Math.abs((erst.betrag || 0) - mon) < 0.005 && erst.aktiv !== false) erst.ab = ab;
+          else if (f) wertSetzen(f.werte, neu, (p, q) => p.betrag === q.betrag && p.aktiv !== false);
           else w.fix.push({ id: 'k' + Date.now().toString(36) + w.fix.length, name: n, kategorie: kiText(x.kategorie, 40) || 'Sonstiges', konto: '', typ, status: kiText(x.notiz, 400), rhythmus: teil !== 1 ? rh + ' ' + eur(b) : 'monatlich', werte: [neu] });
           tag(w, 'fix');
         } });
@@ -2017,7 +2022,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
     });
     return out;
   }
-  let kiListe = [], kiEingabe = '';
+  let kiListe = [], kiEingabe = '', kiDaten = null;
   function sheetKi(fehler) {
     openSheet('<h3>Mit KI eintragen</h3><div class="meta" style="margin:4px 0 16px">Fotos oder Stichworte rein, fertige Einträge raus. Geht mit ChatGPT, Claude oder Gemini.</div><div class="group">' +
       schritt(1, 'Kopiere den Auftrag für die KI.') + schritt(2, 'Füge ihn in einem neuen Chat ein. Schick Fotos dazu oder schreib einfach: „Miete 800, Strom 95, Netflix 14“.') + schritt(3, 'Kopiere die ganze Antwort der KI und füge sie hier ein.') + '</div>' +
@@ -2035,22 +2040,34 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
     if (!kiEingabe.trim()) return err('Füge zuerst die Antwort der KI ein.');
     if (kiEingabe.indexOf('Format (nur ein Beispiel') >= 0) return err('Das ist der Auftrag. Er gehört in den Chat mit der KI, hierher kommt die Antwort.');
     const j = kiBlock(kiEingabe); if (!j) return err('Darin steht kein fertiger Datenblock. Kopiere die ganze Antwort, oder schreib der KI: „Gib mir den Codeblock.“');
-    kiListe = kiLesen(j, cur()); if (!kiListe.length) return err('Die KI hat keine Einträge geliefert.');
+    kiDaten = j; kiListe = kiLesen(j, cur()); if (!kiListe.length) return err('Die KI hat keine Einträge geliefert.');
     kiZeigen();
   }
   function kiZeigen() {
     const n = kiListe.filter(x => x.an).length; let h = '<h3>Stimmt das so?</h3><div class="meta" style="margin:4px 0 0">Vergleiche die Beträge kurz mit deinen Unterlagen. Was nicht passt, schaltest du aus.</div>';
     [...new Set(kiListe.map(x => x.g))].forEach(g => {
-      h += secHead(g) + '<div class="group">' + kiListe.map((x, i) => x.g !== g ? '' : '<label class="cell kiz"><span class="two"><span class="t" style="display:block;white-space:normal">' + esc(x.t) + '</span><span class="s" style="display:block;white-space:normal' + (x.zu ? ';color:var(--orange)' : '') + '">' + esc(x.s) + '</span></span>' +
+      h += secHead(g);
+      if (g === 'Fixkosten' && kiListe.some(x => x.g === g && x.tun)) {
+        const F = kiListe.filter(x => x.g === g && x.tun), M = [...new Set(F.map(x => x.ab))];
+        h += '<div class="group" style="margin-bottom:10px"><label class="cell ff"><span class="fl">Gilt ab<small>' + (M.length > 1 ? 'verschiedene Monate, hier für alle gleich setzen' : 'für alle Fixkosten hier') + '</small></span><input type="month" id="kiAb" value="' + (M.length === 1 ? M[0] : '') + '"></label></div>' +
+          (F.some(x => x.ohneMonat) ? '<div class="sec-f" style="color:var(--orange);margin-top:0">Die KI hat keinen Monat genannt. Prüfe, ob er stimmt.</div>' : '');
+      }
+      h += '<div class="group">' + kiListe.map((x, i) => x.g !== g ? '' : '<label class="cell kiz"><span class="two"><span class="t" style="display:block;white-space:normal">' + esc(x.t) + '</span><span class="s" style="display:block;white-space:normal' + (x.zu ? ';color:var(--orange)' : '') + '">' + esc(x.s) + '</span></span>' +
         (x.zu ? '' : '<span class="val">' + (has(x.v) ? esc(eur(x.v)) : 'offen') + (x.proM ? '<small>im Monat</small>' : '') + (has(x.alt) ? '<small>bisher ' + esc(eur(x.alt)) + '</small>' : '') + '</span><input type="checkbox" class="schalter" data-ki="' + i + '"' + (x.an ? ' checked' : '') + '>') + '</label>').join('') + '</div>';
     });
     openSheet(h + '<button class="btn-voll" style="margin-top:18px" data-action="kiok"' + (n ? '' : ' disabled') + '><span id="kiN">' + kiKnopf(n) + '</span></button><button class="btn-voll zwei" data-action="ki">Zurück</button>');
   }
   const kiKnopf = n => n ? n + (n === 1 ? ' Eintrag' : ' Einträge') + ' übernehmen' : 'Nichts ausgewählt';
+  // Monat für alle Fixkosten ändern: neu berechnen, ausgeschaltete Einträge bleiben aus
+  function kiMonatSetzen(v) {
+    const ab = kiMonat(v); if (!ab || !kiDaten) return; const alt = kiListe, oben = $('#sheet').scrollTop;
+    kiListe = kiLesen(kiDaten, cur(), ab); kiListe.forEach((x, i) => { const o = alt[i]; if (o && o.t === x.t && !x.aus && !o.aus && !o.zu) x.an = o.an; });
+    kiZeigen(); $('#sheet').scrollTop = oben;
+  }
   function kiSchalten(i, an) { kiListe[i].an = an; const n = kiListe.filter(x => x.an).length; $('#kiN').textContent = kiKnopf(n); $('#sheet [data-action=kiok]').disabled = !n; }
   function kiUebernehmen() {
     const l = kiListe.filter(x => x.an && x.tun); if (!l.length) return; const w = state.work || klon(state.stand); l.forEach(x => x.tun(w)); w.termine = w.termine.slice();
-    kiListe = []; kiEingabe = ''; closeSheet(); const text = l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') + ' mit KI';
+    kiListe = []; kiEingabe = ''; kiDaten = null; closeSheet(); const text = l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') + ' mit KI';
     if (state.work) { merken(text); toast('Eingetragen, jetzt „Fertig“ tippen'); return; }
     commit(w, text); rebuild(); render('static'); toast(l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') + ' gespeichert');
   }
@@ -2256,7 +2273,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
     state.m = m; state.y = y; haptic(5); render(dir > 0 ? 'from-r' : 'from-l');
   }
   $('#scrim').addEventListener('click', closeSheet);
-  document.addEventListener('change', e => { const kiI = e.target.dataset && e.target.dataset.ki; if (kiI != null) { haptic(4); kiSchalten(Number(kiI), e.target.checked); return; } const t = e.target.dataset && e.target.dataset.tabschalter; if (t) { haptic(5); einstellen(t, e.target.checked); } });
+  document.addEventListener('change', e => { if (e.target.id === 'kiAb') { kiMonatSetzen(e.target.value); return; } const kiI = e.target.dataset && e.target.dataset.ki; if (kiI != null) { haptic(4); kiSchalten(Number(kiI), e.target.checked); return; } const t = e.target.dataset && e.target.dataset.tabschalter; if (t) { haptic(5); einstellen(t, e.target.checked); } });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.sheet input')) { e.preventDefault(); e.target.blur(); } });
   // Neue Version: wird angezeigt und auf Tippen geladen, die Installation bleibt dieselbe.
   function neueVersion() {
