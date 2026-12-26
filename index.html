@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-26-a">
+<meta name="app-build" content="2026-12-26-b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-26-a"></script>
+<script src="kern.js?v=2026-12-26-b"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -397,6 +397,8 @@
 
   /* ============ Bearbeiten, Anordnen, Einstellungen ============ */
   .topbar .inner { justify-content: flex-end; }
+  .topbar .small-title { left: 20px; transform: translate(0, -30%); }
+  .topbar.scrolled .small-title { transform: translate(0, -50%); }
   .gbtn.wide { width: auto; padding: 0 15px 0 12px; border-radius: 999px; gap: 6px; font-size: 15px; font-weight: 600; }
   .gbtn[hidden], .upd[hidden] { display: none; }
   .editing #btnEdit { background: var(--blue); color: #fff; }
