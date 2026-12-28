@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-28-g">
+<meta name="app-build" content="2026-12-28-h">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-28-g"></script>
+<script src="kern.js?v=2026-12-28-h"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -207,6 +207,7 @@
   .disclose > div { overflow: hidden; }
   .disclose .inner { margin: 0 12px 12px 60px; border-radius: 18px; background: var(--fill3); --sep-l: 14px; }
   .disclose .cell { min-height: 40px; padding: 8px 14px; font-size: 15px; }
+  .disclose .mk { margin: 0 12px 6px 74px; font-size: 13px; font-weight: 600; color: var(--label2); }
   .disclose .note { margin: 0 12px 12px 60px; }
   .disclose .actions { margin: 0 12px 14px 60px; }
 
@@ -582,34 +583,48 @@
       mo.ruecklage = Math.max(mo.sparen - back, 0);
     }));
   }
-  function partSpar(mo) {
-    const dn = has(mo.spEin) || has(mo.spAus) ? (mo.spEin || 0) - (mo.spAus || 0) : null;
-    return cell(nameOf('privat'), mo.spPrivat) + cell(nameOf('dose') + ': rein', mo.spEin) + cell(nameOf('dose') + ': raus', mo.spAus) +
-      cell(nameOf('dose'), dn) + cell(nameOf('ruecklage'), mo.ruecklage);
-  }
   function hinweisOf(m) { return String(m.hinweis || '').replace(/^Damals berechnet mit:.*?\(\u22122,50\)\.?\s*/, '').trim(); }
   function stundenOf(mo) { return has(mo.stunden) || has(mo.nachb) ? (mo.stunden || 0) + (mo.nachb || 0) : null; }
   function partSum(Y, fn) { let s = 0, any = false; Y.months.forEach(m => { const v = fn(m); if (has(v)) { s += v; any = true; } }); return any ? s : null; }
+  // Der Lohnzettel nennt nur ein Netto für alles. Wie viel vom Bonus netto bleibt, ergibt sich aus dem Vergleich der Lohnzettel:
+  // Steigung der Geraden durch Brutto und Netto (vor Kantine) im Hauptjob. Ohne genug Lohnzettel gibt es keine Schätzung.
+  function bonusNetto() {
+    const P = [];
+    state.data.years.forEach(Y => Y.months.forEach(m => { if (has(m.brutto) && has(m.hauptjob) && !(m.nebenjob > 0 && !has(m.aushilfe))) P.push([m.brutto - (m.aushilfe || 0), m.hauptjob + (m.kantine || 0)]); }));
+    if (P.length < 3) return null;
+    const mx = P.reduce((a, p) => a + p[0], 0) / P.length, my = P.reduce((a, p) => a + p[1], 0) / P.length, q = P.reduce((a, p) => a + (p[0] - mx) * (p[0] - mx), 0);
+    const r = q > 100 ? P.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / q : 0; return r > 0.3 && r < 0.9 ? r : null;
+  }
+  // Netto ohne Bonus und Aushilfe
+  function nettoOhne(m, q) { return !has(m.hauptjob) ? null : !(m.bonus > 0) ? m.hauptjob : q === null ? null : m.hauptjob - m.bonus * q; }
+  const OHNE = 'hne Bonus und Aushilfe';
   // Jahres-Recap: erst woraus das Brutto besteht, dann Netto, dann was zum Leben bleibt, zuletzt das Gesparte
   function recapHtml(Y, filled, range) {
-    const sum = k => filled.reduce((a, x) => a + (x.m[k] || 0), 0), n = filled.length, da = has;
+    const sum = k => filled.reduce((a, x) => a + (x.m[k] || 0), 0), n = filled.length, q = bonusNetto();
     const kopf = t => '<div class="sec-h" style="margin-top:18px"><h2 style="font-size:17px;color:var(--label2)">' + esc(t) + '</h2></div>', gruppe = (t, h) => kopf(t) + '<div class="group glass">' + h + '</div>';
     const st = partSum(Y, stundenOf), bo = partSum(Y, m => m.bonus), au = partSum(Y, m => m.aushilfe), ka = partSum(Y, m => m.kantine), br = steuerBrutto(Y.year), bn = Y.months.filter(m => has(m.brutto)).length;
+    const mehr = bo > 0 || au > 0, zahl = (l, v) => has(v) ? cell(l, v) : '', dauer = filled.reduce((a, x) => a + (x.m.folge.ueberweisung || 0), 0);
+    const ohneL = filled.map(x => nettoOhne(x.m, q)), ohne = ohneL.every(has) ? ohneL.reduce((a, v) => a + v, 0) : null, ca = bo > 0 ? ' (ca.)' : '', neben = sum('nebenjob');
     let h = secHead(Y.year + (Y.months[11] && monthHasIncome(Y.months[11]) ? ' Jahres-Recap' : ' bisher'), '<span class="aside">' + esc(range) + '</span>');
-    if (br != null) h += gruppe('Brutto', (da(st) ? cell('Stundenlohn' + (Y.months.some(m => has(m.nachb)) ? ' (inkl. Nachberechnung)' : ''), st) : '') + (da(bo) ? cell('Bonus', bo) : '') + (da(au) ? cell('Aushilfe', au) : '') +
-      cell('Brutto gesamt', br, 'total') + cell('Ø pro Monat', br / bn) + (da(st) && (da(bo) || da(au)) ? cell('Ø ohne Bonus und Aushilfe', st / Y.months.filter(m => has(stundenOf(m))).length) : '') + (da(bo) ? cell('Ø Bonus', bo / Y.months.filter(m => has(m.bonus)).length) : ''));
-    h += gruppe('Netto', cell('Netto gesamt', sum('einnahmen'), 'total') + cell('Ø pro Monat', sum('einnahmen') / n) + (da(ka) && ka > 0 ? cell('Kantine (schon abgezogen)', ka) : ''));
-    h += gruppe('Zum Leben', cell('Netto', sum('einnahmen')) + cell('− Dauerauftrag Fixkosten', filled.reduce((a, x) => a + (x.m.folge.ueberweisung || 0), 0)) + cell('Zum Leben gesamt', sum('leben'), 'total') + cell('Ø pro Monat', sum('leben') / n));
+    if (br != null) h += gruppe('Brutto', zahl('Stundenlohn' + (Y.months.some(m => has(m.nachb)) ? ' (inkl. Nachberechnung)' : ''), st) + zahl('Bonus', bo) + zahl('Aushilfe', au) + cell('Brutto gesamt', br, 'total') + cell('Ø pro Monat', br / bn) +
+      (mehr && has(st) ? cell('Ø o' + OHNE, st / bn) : '') + (bo > 0 ? cell('Ø Bonus', bo / bn) : '') + (au > 0 ? cell('Ø Aushilfe', au / bn) : ''));
+    h += gruppe('Netto', cell('Netto gesamt', sum('einnahmen'), 'total') + cell('Ø pro Monat', sum('einnahmen') / n) + (mehr && has(ohne) ? cell('Ø o' + OHNE + ca, ohne / n) : '') +
+      (bo > 0 && q !== null ? cell('Ø Bonus (ca.)', bo * q / n) : '') + (neben > 0 ? cell('Ø Aushilfe', neben / n) : '') + (ka > 0 ? cell('Kantine (schon abgezogen)', ka) : ''));
+    h += gruppe('Zum Leben', cell('Netto', sum('einnahmen')) + cell('− Dauerauftrag Fixkosten', dauer) + cell('Zum Leben gesamt', sum('leben'), 'total') + cell('Ø pro Monat', sum('leben') / n) + (mehr && has(ohne) ? cell('Ø o' + OHNE + ca, (ohne - dauer) / n) : ''));
+    if (bo > 0 && q !== null) h += '<div class="sec-f">ca. = geschätzt. Der Lohnzettel nennt das Netto nur für alles zusammen. Aus deinen Lohnzetteln ergibt sich: Vom Bonus bleiben netto rund ' + Math.round(q * 100) + '\u00A0%.</div>';
     const sp = partSum(Y, m => m.spPrivat), se = partSum(Y, m => m.spEin), sa = partSum(Y, m => m.spAus), rl = partSum(Y, m => m.ruecklage), dn = se == null && sa == null ? null : (se || 0) - (sa || 0);
     return h + gruppe('Gespart', cell(nameOf('privat'), sp) + cell(nameOf('dose'), dn) + (rl == null ? cellText(nameOf('ruecklage'), 'pausiert') : cell(nameOf('ruecklage'), rl)) + cell('Gespart gesamt', (sp || 0) + (dn || 0) + (rl || 0), 'total'));
   }
-  function partRows(mo) {
-    let h = cell('Stundenlohn', mo.stunden);
-    if (has(mo.nachb)) h += cell('Nachberechnung (Stundenlohn)', mo.nachb);
-    h += cell('Bonus', mo.bonus);
-    if (has(mo.aushilfe)) h += cell('Aushilfe', mo.aushilfe);
-    if (has(mo.kantine)) h += cell('Kantine (vom Netto)', mo.kantine);
-    return h;
+  // Ein Monat aufgeklappt, gleiche Reihenfolge wie im Jahres-Recap. Leere Zeilen fallen weg.
+  function monatHtml(m) {
+    const inc = monthHasIncome(m), zahl = (l, v, c) => has(v) ? cell(l, v, c) : '', mehr = m.bonus > 0 || m.aushilfe > 0 || m.nebenjob > 0, q = bonusNetto(), F = inc ? m.folge : m, z = inc && Kern.LOHN_FOLGT ? ' ' + F.name : '';
+    const gruppe = (t, h) => h ? '<div class="mk">' + esc(t) + '</div><div class="inner">' + h + '</div>' : '', ohne = mehr ? nettoOhne(m, q) : null, ca = m.bonus > 0 ? ' (ca.)' : '', dn = has(m.spEin) || has(m.spAus) ? (m.spEin || 0) - (m.spAus || 0) : null;
+    let h = gruppe('Brutto', zahl('Stundenlohn', m.stunden) + zahl('Nachberechnung', m.nachb) + zahl('Bonus', m.bonus) + zahl('Aushilfe', m.aushilfe) + zahl('Brutto gesamt', m.brutto, 'total') + (mehr ? zahl('O' + OHNE, stundenOf(m)) : ''));
+    if (inc) h += gruppe('Netto', zahl('Hauptjob', m.hauptjob) + zahl('Nebenjob', m.nebenjob) + cell('Netto gesamt', m.einnahmen, 'total') + zahl('O' + OHNE + ca, ohne) + (m.kantine > 0 ? cell('Kantine (schon abgezogen)', m.kantine) : '')) +
+      gruppe('Zum Leben', cell('Netto', m.einnahmen) + cell('− Dauerauftrag' + z, F.ueberweisung) + cell('Zum Leben', m.leben, 'total') + zahl('O' + OHNE + ca, has(ohne) ? ohne - F.ueberweisung : null));
+    h += gruppe('Dauerauftrag' + z, cell('Fixkosten', F.ausgaben) + cell('− Miete & Beteiligungen', F.eingaenge) + (F.sparen ? cell('+ Sparen', F.sparen) : '') + cell('Dauerauftrag', F.ueberweisung, 'total'));
+    const gesp = zahl(nameOf('privat'), m.spPrivat) + zahl(nameOf('dose') + ': rein', m.spEin) + zahl('− ' + nameOf('dose') + ': raus', m.spAus) + zahl(nameOf('ruecklage'), m.ruecklage);
+    return h + gruppe('Gespart', gesp && gesp + cell('Gespart gesamt', (m.spPrivat || 0) + (dn || 0) + (m.ruecklage || 0), 'total'));
   }
   /* ================= Speicherstände =================
      state.stand = gültiger Stand, state.work = Arbeitskopie beim Bearbeiten.
@@ -1394,9 +1409,7 @@
         '<span class="ms chev">' + chevron() + '</span></button>';
       h += '<div class="disclose"><div>';
       if (open) {
-        h += '<div class="inner">' + cell('Brutto', m.brutto) + partRows(m) + cell('Netto gesamt', inc ? m.einnahmen : null) + cell('davon Hauptjob', m.hauptjob) + cell('davon Nebenjob', m.nebenjob) + cell('Zum Leben', m.leben, 'total') +
-          (function () { const F = inc ? m.folge : m, z = inc && Kern.LOHN_FOLGT ? ' ' + F.name : ''; return cell('Fixkosten' + (z || ' (Ausgaben)'), F.ausgaben) + cell('Miete & Beteiligungen', F.eingaenge) + (F.sparen ? cell('Sparen', F.sparen) : '') + cell('Dauerauftrag' + z, F.ueberweisung); })() +
-          partSpar(m) + '</div>' +
+        h += monatHtml(m) +
           (hinweisOf(m) ? '<div class="note"><span class="ms">info</span><div>' + esc(hinweisOf(m)) + '</div></div>' : '') +
           '<div class="actions"><button class="btn-plain" data-action="gomonth" data-i="' + i + '">' + (inc && Kern.LOHN_FOLGT ? 'Übersicht ' + esc(m.folge.name) + ' öffnen' : 'In Übersicht öffnen') + '<span class="ms">chevron_right</span></button></div>';
       }
