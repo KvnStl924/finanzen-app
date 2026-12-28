@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-28-h">
+<meta name="app-build" content="2026-12-29-a">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-28-h"></script>
+<script src="kern.js?v=2026-12-29-a"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -161,7 +161,6 @@
   .sec-h h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -.025em; }
   .sec-h .aside { font-size: 15px; color: var(--label2); }
   .sec-h .link { font-size: 17px; color: var(--blue); }
-  .sec-f { font-size: 13px; line-height: 18px; color: var(--label2); margin: 7px 16px 0; }
 
   .group { border-radius: 26px; overflow: hidden; background: var(--card); }
   .group.glass { background: var(--card); }
@@ -444,7 +443,6 @@
   .center-state .ms { font-size: 52px; color: var(--label3); }
   .center-state h2 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin: 14px 0 6px; }
   .center-state p { color: var(--label2); font-size: 15px; margin: 0 0 20px; }
-  .footer { text-align: center; font-size: 13px; color: var(--label3); padding: 26px 0 4px; }
 
   .toast {
     position: fixed; left: 50%; top: calc(10px + var(--safe-t)); z-index: 70; height: 44px; padding: 0 18px 0 14px; border-radius: 999px;
@@ -611,7 +609,6 @@
     h += gruppe('Netto', cell('Netto gesamt', sum('einnahmen'), 'total') + cell('Ø pro Monat', sum('einnahmen') / n) + (mehr && has(ohne) ? cell('Ø o' + OHNE + ca, ohne / n) : '') +
       (bo > 0 && q !== null ? cell('Ø Bonus (ca.)', bo * q / n) : '') + (neben > 0 ? cell('Ø Aushilfe', neben / n) : '') + (ka > 0 ? cell('Kantine (schon abgezogen)', ka) : ''));
     h += gruppe('Zum Leben', cell('Netto', sum('einnahmen')) + cell('− Dauerauftrag Fixkosten', dauer) + cell('Zum Leben gesamt', sum('leben'), 'total') + cell('Ø pro Monat', sum('leben') / n) + (mehr && has(ohne) ? cell('Ø o' + OHNE + ca, (ohne - dauer) / n) : ''));
-    if (bo > 0 && q !== null) h += '<div class="sec-f">ca. = geschätzt. Der Lohnzettel nennt das Netto nur für alles zusammen. Aus deinen Lohnzetteln ergibt sich: Vom Bonus bleiben netto rund ' + Math.round(q * 100) + '\u00A0%.</div>';
     const sp = partSum(Y, m => m.spPrivat), se = partSum(Y, m => m.spEin), sa = partSum(Y, m => m.spAus), rl = partSum(Y, m => m.ruecklage), dn = se == null && sa == null ? null : (se || 0) - (sa || 0);
     return h + gruppe('Gespart', cell(nameOf('privat'), sp) + cell(nameOf('dose'), dn) + (rl == null ? cellText(nameOf('ruecklage'), 'pausiert') : cell(nameOf('ruecklage'), rl)) + cell('Gespart gesamt', (sp || 0) + (dn || 0) + (rl || 0), 'total'));
   }
@@ -753,13 +750,9 @@
     $('#title').textContent = TITLES[state.tab];
     $('#smallTitle').textContent = TITLES[state.tab];
     const fn = { home: viewHome, monate: viewMonate, fix: viewFix, sparen: viewSparen, kredite: viewKredite, haus: viewHaus, steuer: viewSteuer, einst: viewEinst }[state.tab]; blocks = []; const oben = fn(), inhalt = state.tab === 'einst' ? oben : state.edit === 'ordnen' ? blockHtml(state.tab) : oben + blockHtml(state.tab);
-    const chipX = (document.querySelector('.chips') || {}).scrollLeft || 0; $('#main').innerHTML = '<div class="view' + (anim ? ' ' + anim : '') + '">' + (state.tab === 'einst' ? '' : editLeiste()) + inhalt + footer() + '</div>'; const chipNow = document.querySelector('.chips'); if (chipNow) chipNow.scrollLeft = chipX;
+    const chipX = (document.querySelector('.chips') || {}).scrollLeft || 0; $('#main').innerHTML = '<div class="view' + (anim ? ' ' + anim : '') + '">' + (state.tab === 'einst' ? '' : editLeiste()) + inhalt + '</div>'; const chipNow = document.querySelector('.chips'); if (chipNow) chipNow.scrollLeft = chipX;
     placeThumbs();
     refreshGlass();
-  }
-
-  function footer() {
-    return state.edit ? '' : '<div class="footer">Stand vom ' + esc(standZeit(sync.zeit)) + '</div>';
   }
 
   function renderSkeleton() {
@@ -981,7 +974,7 @@
       h += (ED() ? '<button class="cell ed"' + edAttr('privat:' + r.nr) + '>' : '<div class="cell">') + '<span class="two"><span class="t wrap" style="display:-webkit-box;font-size:15px">' + esc(r.was) + '</span><span class="s" style="display:block;font-size:13px">' + esc(r.datum) + (r.geplant ? ' (geplant)' : '') + '</span></span>' +
         '<span class="val" style="color:' + (r.betrag < 0 ? 'var(--label2)' : 'var(--green)') + '">' + (r.betrag > 0 ? '+' : '') + esc(eur(r.betrag)) + '</span>' + (ED() ? '<span class="ms pen">edit</span></button>' : '</div>');
     });
-    return h + '</div>' + plus('privat:neu', 'Buchung eintragen') + '<div class="sec-f">Jeden Monat landet hier, was vor dem Lohn auf dem Hauptkonto übrig war.</div>';
+    return h + '</div>' + plus('privat:neu', 'Buchung eintragen');
   }
 
   function cardSparplan(mo) {
@@ -1130,7 +1123,7 @@
     blk('gesamt', 'Restschuld gesamt', h);
     aktiv.forEach(k => { blk('k:' + k.name, k.name, kreditCard(k, ks.indexOf(k))); });
     if (fertig.length) blk('fertig', 'Abbezahlt', secHead('Abbezahlt') + fertig.map(k => kreditCard(k, ks.indexOf(k))).join(''));
-    blk('info', 'Hinweis', '<div class="sec-f">Antippen ' + (ED() ? 'zum Bearbeiten.' : 'für Details, Sondertilgungen und Zinsen.') + '</div>' + plus('kredit:neu', 'Kredit hinzufügen'));
+    blk('info', 'Hinweis', plus('kredit:neu', 'Kredit hinzufügen'));
     return '';
   }
   function sheetKredit(k) {
@@ -1149,8 +1142,7 @@
     if (g) h += '<div class="group">' + g + '</div>';
     if (p && k.zb) h += '<div class="group" style="margin-top:12px">' + cellText('Zinsbindung bis', k.zb.toLocaleDateString('de-DE')) + (p.balZb > 1 ? cell('Restschuld dann', p.balZb, 'total') : cellText('Restschuld dann', 'abbezahlt')) + '</div>';
     if (p && !p.endlos) h += '<div class="group" style="margin-top:12px">' + (full ? cell('Zinsen bisher', p.zinsBis) : '') + cell('Zinsen ' + (full ? 'insgesamt' : 'ab jetzt bis zum Ende'), p.zins) +
-      (full ? cell('Rückzahlung insgesamt', k.summe + p.zins, 'total') : '') + '</div>' +
-      (k.zb && !full ? '<div class="sec-f">Gerechnet mit dem heutigen Zins bis zum Ende. Nach der Zinsbindung gilt ein neuer Zinssatz.</div>' : '');
+      (full ? cell('Rückzahlung insgesamt', k.summe + p.zins, 'total') : '') + '</div>';
     if (k.sonder.length && p) {
       h += secHead('Sondertilgungen') + '<div class="group">' + k.sonder.map(s => cell(parseDate(s.datum).toLocaleDateString('de-DE') + (s.datum > state.data.today ? ' (geplant)' : ''), s.betrag)).join('') +
         (k.ohne ? cell('Spart Zinsen', k.ohne.zins - p.zins, 'total') + cellText('Früher fertig', (k.ohne.months - p.months) + ' Monate') : '') + '</div>';
@@ -1298,8 +1290,7 @@
           '<span class="s" style="display:block;white-space:normal;font-size:13px;line-height:1.3">Zinsen, Abschreibung, Gas, Wasser und mehr</span></span>' +
           '<span class="val">' + esc(eur(S.hausSum)) + '</span><span class="ms chev">chevron_right</span></button>' : '') +
         cell('Absetzbar', S.miete, 'total') +
-        (S.ein ? cell('Mieteinnahmen', S.ein) + cell(S.ein >= S.miete ? 'Überschuss' : 'Verlust', Math.abs(S.ein - S.miete)) : '') + '</div>' +
-        '<div class="sec-f">Rechnungen nur für die Mietwohnung zählen voll. Bei Kosten fürs ganze Haus zählt ihr Anteil' + (has(ant) ? ' von ' + Math.round(ant * 100) + '\u00A0%' : '') + '.</div>' + plus('termin:neu:STEUER_MIETE', 'Rechnung eintragen');
+        (S.ein ? cell('Mieteinnahmen', S.ein) + cell(S.ein >= S.miete ? 'Überschuss' : 'Verlust', Math.abs(S.ein - S.miete)) : '') + '</div>' + plus('termin:neu:STEUER_MIETE', 'Rechnung eintragen');
     }
     blk('mietwohnung', 'Mietwohnung', h); h = '';
     if (S.arbeit.length || ED()) {
@@ -1561,7 +1552,7 @@ function sheetSpar() {
       nk.items.forEach((x, xi) => {
         h += (ED() ? '<button class="cell ed"' + edAttr('nk:' + xi) + '>' : '<div class="cell">') + '<span class="two"><span class="t" style="display:block;white-space:normal;line-height:1.25">' + esc(String(x.name).replace(/([a-zäöüß])versicherung/g, '$1\u00ADversicherung').replace(/ \/ /g, '\u00A0/ ')) + '</span><span class="s" style="display:block">' + (has(x.jahr) ? esc(eur(x.jahr)) + ' im Jahr' : 'Betrag offen') + '</span></span><span class="val">' + (has(x.jahr) ? esc(eur(x.mieter)) : '<span class="pill">offen</span>') + '</span>' + (ED() ? '<span class="ms pen">edit</span></button>' : '</div>');
       });
-      h += '</div>' + plus('nk:neu', 'Kostenart hinzufügen') + '<div class="sec-f">Vorschau aus den Abschlägen. Für die echte Abrechnung trägst du über „Bearbeiten“ die Jahresbeträge ein.</div>';
+      h += '</div>' + plus('nk:neu', 'Kostenart hinzufügen');
       blk('nkkosten', 'Nebenkosten im Jahr', h); h = '';
     }
 
@@ -1844,7 +1835,7 @@ function sheetSpar() {
   const ausBlende = tab => ((((cur() || {}).einst || {}).aus || {})[tab]) || [];
   function blockHtml(tab) {
     const aus = ausBlende(tab), l = geordnet(tab);
-    if (state.edit === 'ordnen') return l.length ? '<div class="sec-f" style="margin:0 4px 10px">Am Griff ziehen zum Verschieben. Mit dem Auge blendest du ein Fenster aus.</div><div class="group glass" id="ordnen">' + l.map(b => '<div class="cell ord' + (aus.includes(b.id) ? ' weg' : '') + '" data-b="' + esc(b.id) + '"><span class="ms griff">drag_indicator</span><span class="name">' + esc(b.name) + '</span><button class="mini" data-action="auge" data-b="' + esc(b.id) + '" aria-label="' + (aus.includes(b.id) ? 'Einblenden' : 'Ausblenden') + '"><span class="ms line">' + (aus.includes(b.id) ? 'visibility_off' : 'visibility') + '</span></button></div>').join('') + '</div>' : '<div class="sec-f">Hier gibt es nichts zu verschieben.</div>';
+    if (state.edit === 'ordnen') return l.length ? '<div class="group glass" id="ordnen">' + l.map(b => '<div class="cell ord' + (aus.includes(b.id) ? ' weg' : '') + '" data-b="' + esc(b.id) + '"><span class="ms griff">drag_indicator</span><span class="name">' + esc(b.name) + '</span><button class="mini" data-action="auge" data-b="' + esc(b.id) + '" aria-label="' + (aus.includes(b.id) ? 'Einblenden' : 'Ausblenden') + '"><span class="ms line">' + (aus.includes(b.id) ? 'visibility_off' : 'visibility') + '</span></button></div>').join('') + '</div>' : '';
     const da = l.filter(b => ED() || !aus.includes(b.id));
     return da.map(b => '<div class="blk">' + b.html + '</div>').join('') || (l.length ? '<div class="center-state"><span class="ms">visibility_off</span><h2>Alles ausgeblendet</h2><p>Über „Bearbeiten“ und „Anordnen“ holst du Fenster zurück.</p></div>' : '');
   }
@@ -1889,11 +1880,10 @@ function sheetSpar() {
   function viewEinst() {
     const B = document.querySelector('meta[name="app-build"]').content;
     let h = secHead('Eintragen') + '<div class="group glass icons"><button class="cell" data-action="ki">' + tile('auto_awesome', 'var(--purple)') + '<span class="two"><span class="t" style="display:block">Mit KI eintragen</span><span class="s" style="display:block;white-space:normal">Aus Fotos oder Stichworten</span></span><span class="ms chev">chevron_right</span></button></div>' + secHead('Speicher') + '<div class="group glass icons">' + syncZeile() +
-      '<button class="cell" data-action="staende">' + tile('history', 'var(--blue)') + '<span class="name">Alte Stände</span><span class="ms chev">chevron_right</span></button></div>' +
-      '<div class="sec-f">Jede Änderung wird ein neuer Stand, auf dem Handy und in deinem Google Drive. Alte Stände werden nie überschrieben.</div>';
-    h += secHead('Bereiche') + '<div class="group glass icons">' + TABS.filter(t => t[0] !== 'home' && t[0] !== 'einst').map(t => '<label class="cell">' + tile(t[1], 'var(--indigo)') + '<span class="name">' + t[2] + '</span><input type="checkbox" class="schalter" data-tabschalter="' + t[0] + '"' + (tabAn(t[0]) ? ' checked' : '') + '></label>').join('') + '</div><div class="sec-f">Ausschalten blendet einen Bereich nur aus. Seine Zahlen bleiben gespeichert.</div>';
+      '<button class="cell" data-action="staende">' + tile('history', 'var(--blue)') + '<span class="name">Alte Stände</span><span class="ms chev">chevron_right</span></button></div>';
+    h += secHead('Bereiche') + '<div class="group glass icons">' + TABS.filter(t => t[0] !== 'home' && t[0] !== 'einst').map(t => '<label class="cell">' + tile(t[1], 'var(--indigo)') + '<span class="name">' + t[2] + '</span><input type="checkbox" class="schalter" data-tabschalter="' + t[0] + '"' + (tabAn(t[0]) ? ' checked' : '') + '></label>').join('') + '</div>';
     h += secHead('App') + '<div class="group glass">' + '<button class="cell" data-action="namen"><span class="name">Namen der Sparkonten</span><span class="ms chev">chevron_right</span></button>' + cellText('Version', B) +
-      '<button class="cell" data-action="altversion"><span class="name">Zur alten Version</span><span class="ms chev">chevron_right</span></button></div><div class="sec-f">Die alte Version zeigt den Stand der Tabelle vom Umzug. Neue Änderungen stehen nur hier.</div>';
+      '<button class="cell" data-action="altversion"><span class="name">Zur alten Version</span><span class="ms chev">chevron_right</span></button></div>';
     return h.replace('sec-h"', 'sec-h" style="margin-top:4px"');
   }
   let einstT = null;
@@ -1905,21 +1895,21 @@ function sheetSpar() {
   }
   function sheetStaende() {
     const lokal = LS.get(K_HIST) || []; state.staende = lokal.map(x => ({ zeit: x.zeit, info: x.info, stand: x.stand, ort: 'Handy' }));
-    const zeichne = (fuss) => {
+    const zeichne = () => {
       const l = state.staende;
-      return '<h3>Alte Stände</h3><div class="meta" style="margin-bottom:14px">Antippen zum Ansehen und Zurückholen</div><div class="group">' + cellText('Jetzt', standZeit(sync.zeit) + (sync.info ? ', ' + sync.info : '')) + l.map((x, i) => '<button class="cell" data-action="stand" data-i="' + i + '"><span class="two"><span class="t" style="display:block">' + esc(standZeit(x.zeit)) + '</span><span class="s" style="display:block">' + esc([x.info, x.ort].filter(Boolean).join(' · ')) + '</span></span><span class="ms chev">chevron_right</span></button>').join('') + '</div><div class="sec-f" id="stFuss">' + fuss + '</div>';
+      return '<h3>Alte Stände</h3><div class="meta" style="margin-bottom:14px">Antippen zum Ansehen und Zurückholen</div><div class="group">' + cellText('Jetzt', standZeit(sync.zeit) + (sync.info ? ', ' + sync.info : '')) + l.map((x, i) => '<button class="cell" data-action="stand" data-i="' + i + '"><span class="two"><span class="t" style="display:block">' + esc(standZeit(x.zeit)) + '</span><span class="s" style="display:block">' + esc([x.info, x.ort].filter(Boolean).join(' · ')) + '</span></span><span class="ms chev">chevron_right</span></button>').join('') + '</div><i id="stFuss" hidden></i>';
     };
-    openSheet(zeichne('Google Drive wird abgefragt …'));
+    openSheet(zeichne());
     dienst('list').then(j => {
       const da = new Set(j.liste.map(x => x.zeit)); state.staende = j.liste.filter(x => x.id !== sync.id).map(x => ({ zeit: x.zeit, info: x.info, id: x.id, ort: 'Google Drive' })).concat(state.staende.filter(x => !da.has(x.zeit))).sort((a, b) => a.zeit < b.zeit ? 1 : -1);
-      if ($('#stFuss')) openSheet(zeichne(j.mehr ? 'Es werden die neuesten 200 Stände gezeigt. Ältere liegen im Ordner „Finanzen-App“ in deinem Google Drive.' : 'Alle Stände liegen im Ordner „Finanzen-App“ in deinem Google Drive.'));
-    }).catch(() => { const f = $('#stFuss'); if (f) f.textContent = 'Google Drive ist gerade nicht erreichbar. Hier siehst du nur die Stände auf diesem Handy.'; });
+      if ($('#stFuss')) openSheet(zeichne());
+    }).catch(() => { if ($('#stFuss')) toast('Google Drive nicht erreichbar', true); });
   }
   function sheetStand(i) {
     const x = state.staende[i];
     const zeig2 = s => {
       state.zurueck = { stand: s, zeit: x.zeit }; const d = Kern.build(s, heute(), ''), bm = Kern.budgetMonat(heute()).split('-').map(Number), Y = d.years.find(y => y.year === bm[0]), m = Y && Y.months[bm[1] - 1];
-      openSheet('<h3>Stand vom ' + esc(standZeit(x.zeit)) + '</h3><div class="meta" style="margin-bottom:14px">' + esc(x.info || '') + '</div><div class="group">' + cell('Fixkosten im Monat', d.fixSummen.ausgaben) + (m ? cell('Dauerauftrag ' + MONTHS[bm[1] - 1], m.ueberweisung) : '') + (d.privat ? cell((s.namen || {}).privat || 'Sparkonto', d.privat.stand) : '') + cellText('Einträge', String(s.termine.length + s.fix.length + s.privat.length)) + '</div><button class="btn-voll" data-action="zurueckholen">Diesen Stand zurückholen</button><div class="sec-f">Der jetzige Stand bleibt erhalten, du kannst also jederzeit wieder vor.</div>');
+      openSheet('<h3>Stand vom ' + esc(standZeit(x.zeit)) + '</h3><div class="meta" style="margin-bottom:14px">' + esc(x.info || '') + '</div><div class="group">' + cell('Fixkosten im Monat', d.fixSummen.ausgaben) + (m ? cell('Dauerauftrag ' + MONTHS[bm[1] - 1], m.ueberweisung) : '') + (d.privat ? cell((s.namen || {}).privat || 'Sparkonto', d.privat.stand) : '') + cellText('Einträge', String(s.termine.length + s.fix.length + s.privat.length)) + '</div><button class="btn-voll" data-action="zurueckholen">Diesen Stand zurückholen</button>');
     };
     if (x.stand) return zeig2(x.stand);
     openSheet('<h3>Stand wird geladen …</h3><div style="height:60px"></div>');
@@ -2071,8 +2061,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
     openSheet('<h3>Mit KI eintragen</h3><div class="meta" style="margin:4px 0 16px">Fotos oder Stichworte rein, fertige Einträge raus. Geht mit ChatGPT, Claude oder Gemini.</div><div class="group">' +
       schritt(1, 'Kopiere den Auftrag für die KI.') + schritt(2, 'Füge ihn in einem neuen Chat ein. Schick Fotos dazu, bei Kontoauszügen am besten vom ganzen Jahr. Oder schreib einfach: „Miete 800, Strom 95, Netflix 14“.') + schritt(3, 'Kopiere die ganze Antwort der KI und füge sie hier ein.') + '</div>' +
       '<button class="btn-voll" data-action="kikopie">Auftrag kopieren</button><div class="group" style="margin-top:18px"><label class="cell ff lang"><span class="fl">Antwort der KI</span><textarea id="kiText" rows="4" placeholder="Hier einfügen" autocapitalize="off" autocorrect="off" spellcheck="false">' + esc(kiEingabe) + '</textarea></label></div>' +
-      '<div class="err" id="fErr">' + esc(fehler || '') + '</div><button class="btn-voll" data-action="kiweiter">Weiter</button>' +
-      '<div class="sec-f">Gespeichert wird erst, wenn du die Liste geprüft hast. Was du der KI schickst, geht an deren Anbieter. Deck Kontonummern und Steuernummern auf Fotos am besten ab.</div>');
+      '<div class="err" id="fErr">' + esc(fehler || '') + '</div><button class="btn-voll" data-action="kiweiter">Weiter</button>');
   }
   function kiKopieren(el) {
     const t = kiAuftrag(), fertig = () => { el.textContent = 'Kopiert, jetzt zur KI wechseln'; haptic(8); };
@@ -2093,8 +2082,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
       h += secHead(g);
       if (g === 'Fixkosten' && kiListe.some(x => x.g === g && x.tun)) {
         const F = kiListe.filter(x => x.g === g && x.tun), M = [...new Set(F.map(x => x.ab))];
-        h += '<div class="group" style="margin-bottom:10px"><label class="cell ff"><span class="fl">Gilt ab<small>' + (M.length > 1 ? 'verschiedene Monate, hier für alle gleich setzen' : 'für alle Fixkosten hier') + '</small></span><input type="month" id="kiAb" value="' + (M.length === 1 ? M[0] : '') + '"></label></div>' +
-          (F.some(x => x.ohneMonat) ? '<div class="sec-f" style="color:var(--orange);margin-top:0">Die KI hat keinen Monat genannt. Prüfe, ob er stimmt.</div>' : '');
+        h += '<div class="group" style="margin-bottom:10px"><label class="cell ff"><span class="fl">Gilt ab<small>' + (M.length > 1 ? 'verschiedene Monate, hier für alle gleich setzen' : 'für alle Fixkosten hier') + (F.some(x => x.ohneMonat) ? '<span style="color:var(--orange)"><br>Monat war nicht genannt, bitte prüfen</span>' : '') + '</small></span><input type="month" id="kiAb" value="' + (M.length === 1 ? M[0] : '') + '"></label></div>';
       }
       h += '<div class="group">' + kiListe.map((x, i) => x.g !== g ? '' : '<label class="cell kiz"><span class="two"><span class="t" style="display:block;white-space:normal">' + esc(x.t) + '</span><span class="s" style="display:block;white-space:normal' + (x.zu ? ';color:var(--orange)' : '') + '">' + esc(x.s) + '</span>' + (x.endet ? '<span class="s" style="display:block;white-space:normal;color:var(--orange)">' + esc(x.endet) + '</span>' : '') + '</span>' +
         (x.zu ? '' : '<span class="val">' + (has(x.v) ? esc(eur(x.v)) : 'offen') + (x.proM ? '<small>im Monat</small>' : '') + (has(x.alt) ? '<small>bisher ' + esc(eur(x.alt)) + '</small>' : '') + '</span><input type="checkbox" class="schalter" data-ki="' + i + '"' + (x.an ? ' checked' : '') + '>') + '</label>').join('') + '</div>';
