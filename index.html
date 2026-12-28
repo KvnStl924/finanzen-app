@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-29-c">
+<meta name="app-build" content="2026-12-29-d">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-29-c"></script>
+<script src="kern.js?v=2026-12-29-d"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -400,9 +400,10 @@
   .topbar .small-title { left: 20px; transform: translate(0, -30%); }
   .topbar.scrolled .small-title { transform: translate(0, -50%); }
   .gbtn.wide { width: auto; padding: 0 15px 0 12px; border-radius: 999px; gap: 6px; font-size: 15px; font-weight: 600; }
-  .gbtn[hidden], .upd[hidden] { display: none; }
+  .gbtn[hidden] { display: none; }
   .editing #btnEdit { background: var(--blue); color: #fff; }
   .editing .topbar .small-title { display: none; }
+  #btnRefresh.neu::after { content: ""; position: absolute; inset: auto; top: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); }
   #btnRefresh.offen::after { content: ""; position: absolute; inset: auto; top: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%; background: var(--orange); }
   .blk:first-child > .sec-h:first-child { margin-top: 4px; }
   .blk + .blk > .hero:first-child, .blk + .blk > .group:first-child, .blk + .blk > .note:first-child { margin-top: 18px; }
@@ -427,7 +428,6 @@
   .ord.zieht { z-index: 5; transition: none; background: rgba(72,72,78,.96); box-shadow: 0 10px 26px rgba(0,0,0,.5); border-radius: 16px; } .ord.weg .name { color: var(--label3); }
   #ordnen { overflow: visible; background: none; } .ord:first-child { border-radius: 26px 26px 0 0; } .ord:last-child { border-radius: 0 0 26px 26px; } .ord:only-child { border-radius: 26px; }
   .toast { white-space: nowrap; max-width: calc(100vw - 24px); }
-  .upd { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + var(--safe-b)); z-index: 36; height: 46px; padding: 0 16px; border-radius: 999px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; white-space: nowrap; } .upd b { color: #4BA3FF; } .upd .ms { color: var(--blue); }
   .tabbar .tabs { position: relative; display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; border-radius: 999px; } .tabbar .tabs::-webkit-scrollbar { display: none; }
   .tabbar .tabs button { flex: 1 0 auto; min-width: 54px; padding: 0 5px; } .tabbar .tabs .lens { top: 0; bottom: 0; left: 0; }
 
@@ -483,7 +483,6 @@
   </div>
 </nav>
 
-<button class="upd glass press" id="upd" hidden><span class="ms">system_update</span><span>Neue Version verfügbar</span><b>Laden</b></button>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <div class="toast glass" id="toast"><span class="ms">check_circle</span><span id="toastText"></span></div>
@@ -2322,15 +2321,18 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
   $('#scrim').addEventListener('click', closeSheet);
   document.addEventListener('change', e => { if (e.target.id === 'kiAb') { kiMonatSetzen(e.target.value); return; } const kiI = e.target.dataset && e.target.dataset.ki; if (kiI != null) { haptic(4); kiSchalten(Number(kiI), e.target.checked); return; } const t = e.target.dataset && e.target.dataset.tabschalter; if (t) { haptic(5); einstellen(t, e.target.checked); } });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.sheet input')) { e.preventDefault(); e.target.blur(); } });
-  // Neue Version: wird angezeigt und auf Tippen geladen, die Installation bleibt dieselbe.
+  // Neue Version: ein blauer Punkt am Aktualisieren-Knopf. Aktualisieren lädt erst die neue Version, sonst die Daten.
   function neueVersion() {
     return fetch('index.html?chk=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
       const m = /<meta name="app-build" content="([^"]+)"/.exec(t), c = document.querySelector('meta[name="app-build"]').content;
-      const da = !!m && m[1] !== c; $('#upd').hidden = !da; return da;
+      const da = !!m && m[1] !== c; $('#btnRefresh').classList.toggle('neu', da); return da;
     }).catch(() => false);
   }
-  function versionLaden() { (window.caches ? caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))) : Promise.resolve()).then(() => location.reload()); }
-  $('#upd').addEventListener('click', versionLaden);
+  function versionLaden() { try { sessionStorage.setItem('fin2_neu', state.tab); } catch (e) {} (window.caches ? caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))) : Promise.resolve()).then(() => location.reload()); }
+  function aktualisieren() {
+    $('#btnRefresh').classList.add('spin');
+    Promise.race([neueVersion(), new Promise(r => setTimeout(() => r(false), 4000))]).then(da => { if (da && !state.edit) versionLaden(); else load(true); });
+  }
   // Nach 10 Minuten im Hintergrund startet die App ganz neu, sonst nur bei neuem Tag neu rechnen.
   // Angefangenes Bearbeiten bleibt als Entwurf erhalten.
   let wegSeit = null;
@@ -2343,7 +2345,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
   });
   window.addEventListener('online', () => hochladen());
   $('#btnRefresh').addEventListener('click', () => {
-    neueVersion(); load(true);
+    aktualisieren();
   });
   $('#btnEdit').addEventListener('click', () => { if (state.edit) editEnde(true); else editStart(); });
   $('#btnWeg').addEventListener('click', () => {
@@ -2379,7 +2381,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
     if (pulling && parseFloat(ptr.style.height || 0) >= 56) {
       ptr.style.transition = 'height .3s'; ptr.style.height = '44px'; ptr.querySelector('.ms').textContent = 'progress_activity';
-      ptr.querySelector('.ms').style.animation = 'spin .9s linear infinite'; haptic(10); load(true);
+      ptr.querySelector('.ms').style.animation = 'spin .9s linear infinite'; haptic(10); aktualisieren();
     } else if (pulling) { ptr.style.transition = 'height .3s var(--ease)'; ptr.style.height = '0'; }
     pulling = false;
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { const order = tabsDa().map(t => t[0]); const j = order.indexOf(state.tab) + (dx < 0 ? 1 : -1); if (j >= 0 && j < order.length) { state.tab = order[j]; haptic(8); render(dx < 0 ? 'from-r' : 'from-l'); window.scrollTo(0, 0); } }
@@ -2415,6 +2417,8 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
 
   moveLens(true);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveLens(true); placeThumbs(); refreshGlass(); });
+  let nachUpdate = null; try { nachUpdate = sessionStorage.getItem('fin2_neu'); sessionStorage.removeItem('fin2_neu'); } catch (e) {}
+  if (nachUpdate) { if (TITLES[nachUpdate]) state.tab = nachUpdate; setTimeout(() => toast('App ist auf dem neuesten Stand'), 700); }
   load(false); setTimeout(neueVersion, 2500);
 })();
 </script>
