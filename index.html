@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-29-b">
+<meta name="app-build" content="2026-12-29-c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-29-b"></script>
+<script src="kern.js?v=2026-12-29-c"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -867,13 +867,20 @@
 
   // Der allererste Januar lebt vom Lohn des Jahres davor. Ist der nicht eingetragen, beginnt die Übersicht mit Februar.
   const ersterMonat = () => Kern.LOHN_FOLGT && !state.data.years[0].months[0].lohn ? 1 : 0;
+  // Letzter Monat, für den ein Lohn da ist. Weiter geht es nur beim Bearbeiten, damit neue Löhne eingetragen werden können.
+  function letzterMonat() {
+    const ys = state.data.years; if (state.edit) return ys.length * 12 - 1;
+    for (let k = ys.length * 12 - 1; k >= 0; k--) if (ys[Math.floor(k / 12)].months[k % 12].lohn) return k;
+    const bm = budgetMonth(state.data.today), y = ys.findIndex(q => q.year === bm.getFullYear()); return y < 0 ? 0 : y * 12 + bm.getMonth();
+  }
   function viewHome() {
     const d = state.data;
     if (!d.years.length) return '<div class="center-state"><span class="ms">info</span><h2>Kein Jahresblatt gefunden</h2></div>';
+    const grenze = letzterMonat(); if (state.y * 12 + state.m > grenze) { state.y = Math.floor(grenze / 12); state.m = grenze % 12; }
     if (state.y === 0 && state.m < ersterMonat()) state.m = ersterMonat();
     const { year, mo } = curMonth();
     const first = state.y === 0 && state.m <= ersterMonat();
-    const last = state.y === d.years.length - 1 && state.m === 11;
+    const last = state.y * 12 + state.m >= grenze;
     const bm = budgetMonth(d.today); const isNow = bm.getFullYear() === year && bm.getMonth() === state.m;
 
     let h = '<div class="month-switch glass refract" data-lg="cap">' +
@@ -1366,10 +1373,14 @@
 
   /* ---------- Einkommen ---------- */
   function viewMonate() {
-    const d = state.data; const Y = d.years[state.chartYear];
+    const d = state.data;
+    // Nur Jahre und Monate mit Lohn, beim Bearbeiten alle
+    let jahre = d.years.map((y, i) => ({ y, i })).filter(x => state.edit || x.y.months.some(monthHasIncome)); if (!jahre.length) jahre = [{ y: d.years[d.years.length - 1], i: d.years.length - 1 }];
+    if (!jahre.some(x => x.i === state.chartYear)) { state.chartYear = jahre[jahre.length - 1].i; state.chartSel = null; }
+    const Y = d.years[state.chartYear];
     let h = '';
-    if (d.years.length > 1) {
-      h += '<div class="segmented glass refract" data-lg="cap" data-n="' + d.years.length + '" data-sel="' + state.chartYear + '"><span class="thumb"></span>' + d.years.map((y, i) =>
+    if (jahre.length > 1) {
+      h += '<div class="segmented glass refract" data-lg="cap" data-n="' + jahre.length + '" data-sel="' + jahre.findIndex(x => x.i === state.chartYear) + '"><span class="thumb"></span>' + jahre.map(({ y, i }) =>
         '<button data-action="year" data-i="' + i + '" class="' + (i === state.chartYear ? 'on' : '') + '">' + y.year + '</button>').join('') + '</div>';
     }
     const filled = Y.months.map((m, i) => ({ m, i })).filter(x => monthHasIncome(x.m));
@@ -1392,9 +1403,9 @@
 
     blk('summen', 'Jahr im Überblick', h); h = '';
     // Monatsliste
-    h += secHead('Monate') + '<div class="group glass icons">';
+    if (filled.length || state.edit) h += secHead('Monate') + '<div class="group glass icons">';
     Y.months.forEach((m, i) => {
-      const inc = monthHasIncome(m); const open = state.openMonth === Y.year + '-' + i;
+      const inc = monthHasIncome(m); if (!inc && !state.edit) return; const open = state.openMonth === Y.year + '-' + i;
       h += '<div class="cell-wrap' + (open ? ' open' : '') + '"><button class="cell" data-action="month" data-i="' + i + '" aria-expanded="' + open + '">' +
         '<span class="tile txt" style="--tile:' + (inc ? 'var(--blue)' : 'var(--fill)') + '">' + MONTHS_SHORT[i] + '</span>' +
         '<span class="two"><span class="t" style="display:block">' + esc(MONTHS[i]) + '</span><span class="s" style="display:block">' +
@@ -1409,7 +1420,7 @@
       }
       h += '</div></div></div>';
     });
-    blk('monate', 'Monate', h + '</div>'); return oben;
+    blk('monate', 'Monate', h && h + '</div>'); return oben;
   }
 
   function chartSvg(Y, sel) {
@@ -2264,7 +2275,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
       case 'prev': step(-1); break;
       case 'next': step(1); break;
       case 'year': {
-        const seg = el.closest('.segmented'); if (seg) { seg.dataset.sel = i; placeThumbs(); }
+        const seg = el.closest('.segmented'); if (seg) { seg.dataset.sel = [...seg.querySelectorAll('button')].indexOf(el); placeThumbs(); }
         state.chartYear = i; state.chartSel = null; state.openMonth = null; haptic(5); setTimeout(() => render(), 160); break;
       }
       case 'bar': state.chartSel = i; haptic(4); render('static'); break;
@@ -2283,7 +2294,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
         if (monthHasIncome(d.years[state.chartYear].months[i])) state.chartSel = i;
         setTimeout(() => {
           keep();
-          const wrap = $('#main').querySelectorAll('.cell-wrap')[i];
+          const wb = $('#main').querySelector('[data-action=month][data-i="' + i + '"]'), wrap = wb && wb.closest('.cell-wrap');
           if (wrap) { wrap.classList.remove('open'); void wrap.offsetHeight; requestAnimationFrame(() => wrap.classList.add('open')); }
         }, prevOpen ? 200 : 0);
         break;
@@ -2304,7 +2315,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
   function step(dir) {
     let m = state.m + dir, y = state.y; const n = state.data.years.length;
     if (m < 0) { if (y === 0) return; y--; m = 11; }
-    if (y === 0 && m < ersterMonat()) return;
+    if (y === 0 && m < ersterMonat() || y * 12 + m > letzterMonat()) return;
     if (m > 11) { if (y === n - 1) return; y++; m = 0; }
     state.m = m; state.y = y; haptic(5); render(dir > 0 ? 'from-r' : 'from-l');
   }
