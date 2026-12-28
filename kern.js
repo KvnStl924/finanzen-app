@@ -68,6 +68,21 @@
       monat: { gesamt: r2(sumJ / 12), mieter: r2(sumM / 12), kevin: r2((sumJ - sumM) / 12) }, mieteJahr: mj
     };
   }
+  // Termine, die sich wiederholen: wdh = 'T35' (alle 35 Tage) oder 'M3' (alle 3 Monate). Es gibt immer alle Termine
+  // der nächsten zwölf Monate, vergangene fallen von selbst weg. Fällt einer aufs Wochenende, zählt der Montag danach.
+  function wiederholt(t, today) {
+    const m = /^([TM])(\d+)$/.exec(t.wdh || ''), schritt = m ? Number(m[2]) : 0; if (!schritt) return [t];
+    const iso = d => ym(d.getFullYear(), d.getMonth()) + '-' + pad(d.getDate()), b = t.datum.split('-').map(Number), h = today.split('-').map(Number);
+    const ende = iso(new Date(h[0] + 1, h[1] - 1, h[2])), out = [];
+    for (let i = 0; i < 5000; i++) {
+      let d;
+      if (m[1] === 'T') d = new Date(b[0], b[1] - 1, b[2] + i * schritt);
+      else { d = new Date(b[0], b[1] - 1 + i * schritt, 1); d.setDate(Math.min(b[2], new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+      if (d.getDay() === 6) d.setDate(d.getDate() + 2); else if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+      const k = iso(d); if (k > ende) break; if (k >= today) out.push(Object.assign({}, t, { datum: k }));
+    }
+    return out;
+  }
   // Zeilen, die aus anderen Eingaben berechnet werden (nicht im Speicherstand abgelegt)
   function berechneteZeilen(s) {
     const out = [];
@@ -131,7 +146,7 @@
     }));
     const fx = fixIm(s, bm), mi = mieteIm(s, bm);
     const aus = fixSumme(s, bm, 'Ausgabe'), ein = fixSumme(s, bm, 'Eingang');
-    const termine = berechneteZeilen(s).concat((s.termine || []).map((t, i) => Object.assign({}, t, { nr: i })))
+    const termine = berechneteZeilen(s).concat((s.termine || []).reduce((a, t, i) => a.concat(wiederholt(Object.assign({}, t, { nr: i }), today)), []))
       .map((t, i) => [t, i]).sort((a, b) => a[0].datum < b[0].datum ? -1 : a[0].datum > b[0].datum ? 1 : a[1] - b[1]).map(x => x[0]);
     const priv = (s.privat || []).map((r, i) => ({ datum: r.datum.split('-').reverse().join('.'), iso: r.datum, was: r.was, betrag: r2(r.betrag), geplant: r.datum > today, nr: i }))
       .sort((a, b) => a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.nr - b.nr);

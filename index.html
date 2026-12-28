@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-28-b">
+<meta name="app-build" content="2026-12-28-c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-28-b"></script>
+<script src="kern.js?v=2026-12-28-c"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -828,7 +828,7 @@
       donutSvg(list, eurShort(sumOut), 'pro Monat', 'Fixkosten nach Kategorie') + '</div>' + donutLegend(list) + '</div>';
   }
   function cardSparFortschritt() {
-    const d = state.data, Y = d.years[state.y]; if (!Y) return '';
+    const d = state.data, Y = d.years.find(y => y.year === parseDate(d.today).getFullYear()); if (!Y) return '';
     const sp = partSum(Y, m => m.spPrivat), se = partSum(Y, m => m.spEin), sa = partSum(Y, m => m.spAus), rl = partSum(Y, m => m.ruecklage);
     const dn = se == null && sa == null ? null : (se || 0) - (sa || 0);
     const segs = [
@@ -1050,6 +1050,8 @@
     // Fälligkeit i: gleicher Tag im Monat, im kurzen Monat am Monatsende (z. B. 30. → 28.02.)
     const due = i => { const m = new Date(first.getFullYear(), first.getMonth() + i, 1); m.setDate(Math.min(payDay, new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate())); return m; };
     const zbRow = one('KREDIT_ZINSBINDUNG'); const zb = zbRow.datum ? parseDate(zbRow.datum) : null; k.zb = zb;
+    // Erste Rate laut Vertrag: Der erste Zinszeitraum ist oft ein paar Tage länger als ein Monat
+    const ez = one('KREDIT_ERSTZINS').betrag, ezF = !k.fromRest && has(ez) && r > 0 ? ez / (bal0 * r) : 1;
     function sim(list) {
       const si = list.slice().sort((a, b) => a.datum < b.datum ? -1 : 1);
       let bal = bal0, i = 0, zinsSum = 0, zinsBis = 0, balToday = null, raten = 0, balZb = null;
@@ -1058,7 +1060,7 @@
         while (si.length && parseDate(si[0].datum) < d) bal -= Math.min(si.shift().betrag, bal);
         if (balToday === null && d > today) balToday = bal;
         if (bal <= 0.005) break;
-        const z = bal * r; const pay = Math.min(rate, bal + z);
+        const z = bal * r * (i === 0 ? ezF : 1); const pay = has(n) && i === n - 1 && bal + z - rate < 5 ? bal + z : Math.min(rate, bal + z);
         if (pay <= z) { i = 1200; break; }
         bal = bal + z - pay; zinsSum += z; i++;
         if (d <= today) { zinsBis += z; raten = i; }
@@ -1390,7 +1392,7 @@
         '<span class="ms chev">' + chevron() + '</span></button>';
       h += '<div class="disclose"><div>';
       if (open) {
-        h += '<div class="inner">' + cell('Brutto', m.brutto) + partRows(m) + cell('Netto gesamt', m.einnahmen) + cell('Zum Leben', m.leben, 'total') + cell('davon Hauptjob', m.hauptjob) + cell('davon Nebenjob', m.nebenjob) +
+        h += '<div class="inner">' + cell('Brutto', m.brutto) + partRows(m) + cell('Netto gesamt', inc ? m.einnahmen : null) + cell('davon Hauptjob', m.hauptjob) + cell('davon Nebenjob', m.nebenjob) + cell('Zum Leben', m.leben, 'total') +
           (function () { const F = inc ? m.folge : m, z = inc && Kern.LOHN_FOLGT ? ' ' + F.name : ''; return cell('Fixkosten' + (z || ' (Ausgaben)'), F.ausgaben) + cell('Miete & Beteiligungen', F.eingaenge) + (F.sparen ? cell('Sparen', F.sparen) : '') + cell('Dauerauftrag' + z, F.ueberweisung); })() +
           partSpar(m) + '</div>' +
           (hinweisOf(m) ? '<div class="note"><span class="ms">info</span><div>' + esc(hinweisOf(m)) + '</div></div>' : '') +
@@ -1508,7 +1510,7 @@ function sheetSpar() {
     const list = rows.filter(r => r.act === a); if (!list.length) return;
     const s = list.reduce((x, r) => x + r.save, 0);
     h += secHead(a, '<span class="aside">' + esc(s > 0 ? '− ' + eur(s) : '') + '</span>') + '<div class="group glass">' +
-      list.map(r => '<div class="cell"><span class="two"><span class="t wrap" style="display:-webkit-box">' + esc(r.x.name) + '</span><span class="s" style="display:block">' + esc(r.note || '') + '</span></span><span class="val">' + esc(eur(r.cur)) + (r.save > 0 ? '<span class="s" style="display:block">→ ' + esc(eur(r.target)) + '</span>' : '') + '</span></div>').join('') + '</div>';
+      list.map(r => '<div class="cell"><span class="two"><span class="t wrap" style="display:-webkit-box">' + esc(r.x.name) + '</span><span class="s" style="display:block">' + esc(r.note || '') + '</span></span><span class="val" style="text-align:right">' + esc(eur(r.cur)) + (r.save > 0 ? '<span class="s" style="display:block">→ ' + esc(eur(r.target)) + '</span>' : '') + '</span></div>').join('') + '</div>';
   });
   return h + '<div class="note"><span class="ms">info</span><div>Ziele bei „Wechseln“ sind Schätzungen, keine Angebote. Vor dem Wechsel das echte Angebot prüfen.</div></div>';
 }
@@ -1542,7 +1544,7 @@ function sheetSpar() {
         '<div class="group glass">' + cell('Anteil Mieter an den Kosten', nk.summeMieter) + cell('Vorauszahlungen des Mieters', nk.vorauszahlungen) + '</div>';
       blk('nk', 'Nebenkosten-Vorschau', h); h = secHead('Kosten im Jahr', '<span class="aside">Mieter ' + (nk.items[0] && has(nk.items[0].anteil) ? Math.round(nk.items[0].anteil * 100) : 34) + ' %</span>') + '<div class="group glass">';
       nk.items.forEach((x, xi) => {
-        h += (ED() ? '<button class="cell ed"' + edAttr('nk:' + xi) + '>' : '<div class="cell">') + '<span class="two"><span class="t" style="display:block">' + esc(x.name) + '</span><span class="s" style="display:block">' + (has(x.jahr) ? esc(eur(x.jahr)) + ' im Jahr' : 'Betrag offen') + '</span></span><span class="val">' + (has(x.jahr) ? esc(eur(x.mieter)) : '<span class="pill">offen</span>') + '</span>' + (ED() ? '<span class="ms pen">edit</span></button>' : '</div>');
+        h += (ED() ? '<button class="cell ed"' + edAttr('nk:' + xi) + '>' : '<div class="cell">') + '<span class="two"><span class="t" style="display:block;white-space:normal;line-height:1.25">' + esc(String(x.name).replace(/([a-zäöüß])versicherung/g, '$1\u00ADversicherung').replace(/ \/ /g, '\u00A0/ ')) + '</span><span class="s" style="display:block">' + (has(x.jahr) ? esc(eur(x.jahr)) + ' im Jahr' : 'Betrag offen') + '</span></span><span class="val">' + (has(x.jahr) ? esc(eur(x.mieter)) : '<span class="pill">offen</span>') + '</span>' + (ED() ? '<span class="ms pen">edit</span></button>' : '</div>');
       });
       h += '</div>' + plus('nk:neu', 'Kostenart hinzufügen') + '<div class="sec-f">Vorschau aus den Abschlägen. Für die echte Abrechnung trägst du über „Bearbeiten“ die Jahresbeträge ein.</div>';
       blk('nkkosten', 'Nebenkosten im Jahr', h); h = '';
@@ -1645,6 +1647,7 @@ function sheetSpar() {
     (i ? '<button class="mini" aria-label="Eintrag entfernen" data-action="wertweg" data-ed="' + esc(art + ':' + i) + '"><span class="ms">delete</span></button>' : '') + '</div>').join('') + '</div>' : '';
   const monatText = k => { const p = k.split('-').map(Number); return MONTHS[p[1] - 1] + ' ' + p[0]; };
 
+  const WDH = [['', 'nein'], ['T7', 'jede Woche'], ['T14', 'alle 2 Wochen'], ['T28', 'alle 4 Wochen'], ['T35', 'alle 5 Wochen'], ['M1', 'jeden Monat'], ['M2', 'alle 2 Monate'], ['M3', 'alle 3 Monate'], ['M5', 'alle 5 Monate'], ['M6', 'alle 6 Monate'], ['M12', 'jedes Jahr']];
   const EDIT = {
     monat(j, m) {
       const w = state.work, k = Kern.ym(Number(j), Number(m)), M = jahrDa(w, Number(j))[m], bo = w.termine.find(t => t.konto === 'BRUTTO' && t.datum.slice(0, 7) === k && has(t.betrag));
@@ -1696,7 +1699,7 @@ function sheetSpar() {
       if (art !== 'LOHNSTEUER' && art !== 'KREDIT_ZWECK') fe.push({ k: 'datum', l: 'Datum', t: 'datum', v: t.datum, muss: true });
       if (art === 'STEUER_MIETE') fe.push({ k: 'ganz', l: 'Rechnung fürs ganze Haus', t: 'an', v: false, h: 'dann zählt nur der Anteil der Wohnung' });
       if (art === 'STEUER_ARBEIT') fe.push({ titel: 'Rechenhilfe' }, { k: 'n', l: 'Anzahl', t: 'zahl', v: null, h: 'zum Beispiel Tage' }, { k: 'je', l: 'mal', t: 'eur', v: null }, { titel: 'Angaben' });
-      if (eigen) fe.push({ k: 'konto', l: 'Konto', t: 'text', v: t.konto });
+      if (eigen) fe.push({ k: 'wdh', l: 'Wiederholt sich', t: 'wahl', v: t.wdh || '', o: WDH.concat(t.wdh && !WDH.some(x => x[0] === t.wdh) ? [[t.wdh, 'eigener Abstand']] : []), h: 'immer für die nächsten 12 Monate' }, { k: 'konto', l: 'Konto', t: 'text', v: t.konto });
       fe.push({ k: 'hinweis', l: art === 'LOHNSTEUER' ? 'Formular' : 'Notiz', t: 'lang', v: t.hinweis });
       openForm({
         titel: neu ? T[0] + ' eintragen' : T[0], log: kurz || T[0], felder: fe,
@@ -1704,7 +1707,7 @@ function sheetSpar() {
           if ((v.n != null) !== (v.je != null)) return 'Für die Rechenhilfe brauchst du Anzahl und Betrag.';
           const an = (w.haus || {}).anteil, altH = t.hinweis; if (v.ganz && !has(an)) return 'Trage zuerst im Tab Haus den Anteil der Mietwohnung ein.';
           if (v.was != null) { t.was = vs ? vs + ': ' + v.was : v.was; form.log = v.was; } else if (!t.was) t.was = (vs ? vs + ': ' : '') + T[0];
-          t.betrag = v.betrag; if (v.datum) t.datum = v.datum; if (eigen) t.konto = v.konto; t.hinweis = v.hinweis;
+          t.betrag = v.betrag; if (v.datum) t.datum = v.datum; if (eigen) { t.konto = v.konto; if (v.wdh) t.wdh = v.wdh; else delete t.wdh; } t.hinweis = v.hinweis;
           if (v.n != null) { t.betrag = Kern.r2(v.n * v.je); if (!v.hinweis || v.hinweis === altH) t.hinweis = zeig(v.n) + ' × ' + eur(v.je); }
           if (v.ganz && has(v.betrag)) { const a = an; t.betrag = Kern.r2(v.betrag * a); t.hinweis = [Math.round(a * 100) + ' % von ' + eur(v.betrag), v.hinweis].filter(Boolean).join(', '); }
           if (neu) w.termine.push(t);
@@ -2310,7 +2313,16 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
   }
   function versionLaden() { (window.caches ? caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))) : Promise.resolve()).then(() => location.reload()); }
   $('#upd').addEventListener('click', versionLaden);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { neueVersion(); if (state.stand && !state.work) load(false); } });
+  // Nach 10 Minuten im Hintergrund startet die App ganz neu, sonst nur bei neuem Tag neu rechnen.
+  // Angefangenes Bearbeiten bleibt als Entwurf erhalten.
+  let wegSeit = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { wegSeit = Date.now(); return; }
+    if (wegSeit && Date.now() - wegSeit >= 600000) { location.reload(); return; }
+    wegSeit = null; neueVersion();
+    if (state.data && !$('#sheet').classList.contains('show') && state.data.today !== heute()) { rebuild(); render('static'); }
+    if (state.stand && !state.work) load(false);
+  });
   window.addEventListener('online', () => hochladen());
   $('#btnRefresh').addEventListener('click', () => {
     neueVersion(); load(true);
