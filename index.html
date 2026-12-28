@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-28-a">
+<meta name="app-build" content="2026-12-28-b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-28-a"></script>
+<script src="kern.js?v=2026-12-28-b"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -849,9 +849,11 @@
   function curMonth() { const y = state.data.years[state.y]; return { year: y.year, mo: y.months[state.m] }; }
   function monthHasIncome(mo) { return has(mo.hauptjob) || has(mo.nebenjob); }
   function lastPaidMonth() {
-    const ys = state.data.years;
-    for (let y = ys.length - 1; y >= 0; y--) for (let m = 11; m >= 0; m--) {
-      if (monthHasIncome(ys[y].months[m])) { state.y = y; state.m = m; state.chartYear = y; return; }
+    // Neuester Monat, für den Geld da ist, aber nicht weiter als der laufende
+    const ys = state.data.years, bm = budgetMonth(state.data.today), jetzt = bm.getFullYear() * 12 + bm.getMonth();
+    for (const grenze of [jetzt, Infinity]) for (let y = ys.length - 1; y >= 0; y--) for (let m = 11; m >= 0; m--) {
+      const l = ys[y].months[m].lohn;
+      if (l && ys[y].year * 12 + m <= grenze) { state.y = y; state.m = m; state.chartYear = Math.max(0, ys.findIndex(q => q.year === l.year)); return; }
     }
   }
 
@@ -869,20 +871,23 @@
       '<button class="gbtn press" data-action="next" aria-label="Nächster Monat"' + (last ? ' disabled' : '') + '><span class="ms">chevron_right</span></button></div>';
 
     const mEd = 'monat:' + year + ':' + state.m; const oben = h; h = '';
-    if (monthHasIncome(mo)) {
+    // Lohn, von dem dieser Monat lebt: der vom Vormonat (kommt Ende des Monats)
+    const L = mo.lohn, vor = Kern.LOHN_FOLGT ? new Date(year, state.m - 1, 1) : new Date(year, state.m, 1);
+    const vorDa = d.years.some(y => y.year === vor.getFullYear()), lEd = 'monat:' + vor.getFullYear() + ':' + vor.getMonth(), lName = MONTHS[vor.getMonth()];
+    if (L) {
       // Dauerauftrag (Spalte G) enthält das Sparen schon; „Zum Leben“ (Spalte I) ist Einkommen minus Dauerauftrag.
-      const inc = mo.einnahmen || 0, save = mo.sparen || 0;
+      const inc = L.einnahmen || 0, save = mo.sparen || 0;
       const fix = (mo.ueberweisung || 0) - save;
-      const life = has(mo.leben) ? mo.leben : inc - fix - save;
+      const life = has(L.leben) ? L.leben : inc - fix - save;
       const segs = [
-        { n: 'Dauerauftrag Fixkosten', v: fix, c: 'var(--s-fix)' },
+        { n: save ? 'Fixkosten' : 'Dauerauftrag Fixkosten', v: fix, c: 'var(--s-fix)' },
         { n: 'Zum Leben', v: Math.max(life, 0), c: 'var(--s-life)' },
         { n: 'Sparen', v: save, c: 'var(--s-save)' }
       ];
       const tot = segs.reduce((a, s) => a + s.v, 0) || 1;
       h += '<section class="hero glass"><div class="eyebrow"><span class="ms">account_balance_wallet</span>Zum Leben übrig</div>' +
         '<div class="big">' + eurBig(life) + '</div>' +
-        '<div class="sub">von ' + esc(eur(inc)) + ' Einkommen, nach Dauerauftrag' + (save ? ' und Sparen' : '') + '</div>' +
+        '<div class="sub">' + (Kern.LOHN_FOLGT ? 'Lohn vom ' + esc(lName) + ' ' : 'Einkommen ') + esc(eur(inc)) + ' − Dauerauftrag ' + esc(eur(mo.ueberweisung)) + '</div>' +
         '<div class="donut-wrap">' + donutSvg(segs.filter(s => s.v > 0), Math.round(Math.max(life, 0) / tot * 100) + ' %', 'zum Leben', 'Aufteilung des Einkommens') + '</div>' +
         '<div class="legend">' + segs.filter(s => s.v > 0 || s.n !== 'Sparen').map(s =>
           '<div class="legend-row"><span class="dot" style="background:' + s.c + '"></span><span class="name">' + esc(s.n) + '</span>' +
@@ -891,14 +896,14 @@
     } else {
       h += '<section class="hero glass neutral compact"><div class="eyebrow"><span class="ms">schedule</span>Lohn noch nicht eingetragen</div>' +
         '<div class="big">' + eurBig(mo.ueberweisung) + '</div>' +
-        '<div class="sub">Dauerauftrag für ' + esc(MONTHS[state.m]) + '. Sobald du oben unter „Bearbeiten“ deinen Lohn einträgst, steht hier, was zum Leben bleibt.</div></section>';
+        '<div class="sub">Dauerauftrag für ' + esc(MONTHS[state.m]) + '. ' + (vorDa ? 'Sobald du oben unter „Bearbeiten“ deinen Lohn' + (Kern.LOHN_FOLGT ? ' vom ' + esc(lName) : '') + ' einträgst, steht hier, was zum Leben bleibt.' : 'Der Lohn vom Monat davor ist nicht eingetragen.') + '</div></section>';
     }
 
     blk('leben', 'Zum Leben übrig', h); h = '';
     // Einkommen
-    if (monthHasIncome(mo) || ED()) {
-      h += secHead('Einkommen') + '<div class="group glass">' +
-        cell('Hauptjob', mo.hauptjob, '', mEd) + cell('Nebenjob', mo.nebenjob, '', mEd) + cell('Gesamt aufs Hauptkonto', mo.einnahmen, 'total') + '</div>';
+    if (L || (ED() && vorDa)) {
+      h += secHead('Einkommen', Kern.LOHN_FOLGT ? '<span class="aside">Lohn vom ' + esc(lName) + '</span>' : '') + '<div class="group glass">' +
+        cell('Hauptjob', L && L.hauptjob, '', lEd) + cell('Nebenjob', L && L.nebenjob, '', lEd) + cell('Gesamt aufs Hauptkonto', L && L.einnahmen, 'total') + '</div>';
     }
     blk('einkommen', 'Einkommen', h); h = '';
 
@@ -1368,7 +1373,7 @@
     if (filled.length) {
       const range = MONTHS_SHORT[filled[0].i] + (filled.length > 1 ? ' bis ' + MONTHS_SHORT[filled[filled.length - 1].i] : '');
       h += secHead(Y.year + (Y.months[11] && monthHasIncome(Y.months[11]) ? ' Jahres-Recap' : ' bisher'), '<span class="aside">' + esc(range) + '</span>') + '<div class="group glass">' +
-        (steuerBrutto(Y.year) != null ? cell('Brutto', steuerBrutto(Y.year)) : '') + cell('Netto', sum('einnahmen')) + cell('Dauerauftrag Fixkosten', sum('ueberweisung')) +  '' +
+        (steuerBrutto(Y.year) != null ? cell('Brutto', steuerBrutto(Y.year)) : '') + cell('Netto', sum('einnahmen')) + cell('Dauerauftrag Fixkosten', filled.reduce((a, x) => a + (x.m.folge.ueberweisung || 0), 0)) +  '' +
         cell('Zum Leben', sum('leben'), 'total') + cell('Ø Zum Leben pro Monat', sum('leben') / filled.length) + partCells(Y) + '</div>';
     }
 
@@ -1386,10 +1391,10 @@
       h += '<div class="disclose"><div>';
       if (open) {
         h += '<div class="inner">' + cell('Brutto', m.brutto) + partRows(m) + cell('Netto gesamt', m.einnahmen) + cell('Zum Leben', m.leben, 'total') + cell('davon Hauptjob', m.hauptjob) + cell('davon Nebenjob', m.nebenjob) +
-          cell('Fixkosten (Ausgaben)', m.ausgaben) + cell('Miete & Beteiligungen', m.eingaenge) + cell('Dauerauftrag', m.ueberweisung) +
+          (function () { const F = inc ? m.folge : m, z = inc && Kern.LOHN_FOLGT ? ' ' + F.name : ''; return cell('Fixkosten' + (z || ' (Ausgaben)'), F.ausgaben) + cell('Miete & Beteiligungen', F.eingaenge) + (F.sparen ? cell('Sparen', F.sparen) : '') + cell('Dauerauftrag' + z, F.ueberweisung); })() +
           partSpar(m) + '</div>' +
           (hinweisOf(m) ? '<div class="note"><span class="ms">info</span><div>' + esc(hinweisOf(m)) + '</div></div>' : '') +
-          '<div class="actions"><button class="btn-plain" data-action="gomonth" data-i="' + i + '">In Übersicht öffnen<span class="ms">chevron_right</span></button></div>';
+          '<div class="actions"><button class="btn-plain" data-action="gomonth" data-i="' + i + '">' + (inc && Kern.LOHN_FOLGT ? 'Übersicht ' + esc(m.folge.name) + ' öffnen' : 'In Übersicht öffnen') + '<span class="ms">chevron_right</span></button></div>';
       }
       h += '</div></div></div>';
     });
@@ -1998,10 +2003,12 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
           anwenden(f.werte); tag(w, 'fix');
         } });
     });
+    // Ausgezahlt Ende Dezember = Lohn für Dezember, davon lebt der Januar
+    const kiLohnMonat = tag => { const p = Kern.budgetMonat(tag).split('-').map(Number), t = new Date(p[0], p[1] - 1 - (Kern.LOHN_FOLGT ? 1 : 0), 1); return Kern.ym(t.getFullYear(), t.getMonth()); };
     // Lohn: mehrere Lohnzettel für denselben Monat gehören zusammen
     const M = {};
     liste('lohn').forEach(x => {
-      const netto = kiZahl(x.netto), br = kiZahl(x.brutto), aus = kiDatum(x.ausgezahlt_am), m = aus ? Kern.budgetMonat(aus) : kiMonat(x.monat), job = /neben|mini/i.test(x.job) ? 'nebenjob' : 'hauptjob';
+      const netto = kiZahl(x.netto), br = kiZahl(x.brutto), aus = kiDatum(x.ausgezahlt_am), m = aus ? kiLohnMonat(aus) : kiMonat(x.monat), job = /neben|mini/i.test(x.job) ? 'nebenjob' : 'hauptjob';
       const t = (job === 'hauptjob' ? 'Hauptjob' : 'Nebenjob') + (m ? ' ' + monatText(m) : '');
       if (!m) return nein('Lohn', t, 'Der Monat fehlt'); if (netto === null || netto < 0) return nein('Lohn', t, 'Der Nettobetrag fehlt');
       const o = M[m] = M[m] || { jobs: {}, fertig: {}, vorher: null }; if (o.jobs[job]) return nein('Lohn', t, 'Kommt in der Antwort doppelt vor'); o.jobs[job] = 1;
@@ -2272,7 +2279,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
         }, prevOpen ? 200 : 0);
         break;
       }
-      case 'gomonth': state.y = state.chartYear; state.m = i; state.tab = 'home'; render(); window.scrollTo(0, 0); break;
+      case 'gomonth': { state.y = state.chartYear; state.m = i; const q = state.data.years[state.y].months[i], z = monthHasIncome(q) ? state.data.years.findIndex(y => y.year === q.folge.year) : -1; if (z >= 0) { state.y = z; state.m = q.folge.i; } } state.tab = 'home'; render(); window.scrollTo(0, 0); break;
       case 'filter': state.filter = el.dataset.v; haptic(4); render('static'); break;
       case 'fix': openSheet(sheetFix(d.fixkosten[i])); break;
       case 'spar': openSheet(sheetSpar()); break;

@@ -92,13 +92,15 @@
     });
     return out;
   }
+  // Der Lohn von Ende Dezember bezahlt den Dauerauftrag vom Januar. Gespeichert ist er im Monat, für den er verdient wurde.
+  const LOHN_FOLGT = true;
   function build(s, today, stempel) {
     const bm = budgetMonat(today), bj = Number(bm.slice(0, 4));
     const jahre = Object.keys(s.jahre).map(Number).sort((a, b) => a - b);
     // Das laufende Jahr ist immer da, auch wenn noch nichts eingetragen wurde.
     if (jahre.indexOf(bj) < 0) jahre.push(bj);
     jahre.sort((a, b) => a - b);
-    const years = jahre.map(j => {
+    const jahrVon = j => {
       const M = s.jahre[j] || monate(((s.jahre[j - 1] || [])[11] || {}).sparen || null);
       return {
         year: j, months: M.map((m, i) => {
@@ -112,7 +114,21 @@
           };
         })
       };
-    });
+    };
+    const years = jahre.map(jahrVon);
+    if (LOHN_FOLGT) {
+      // folge = Monat, den dieser Lohn bezahlt; lohn = Lohn, von dem dieser Monat lebt
+      const hol = (j, i) => (years.find(y => y.year === j) || jahrVon(j)).months[i];
+      years.forEach(y => y.months.forEach((m, i) => {
+        const j2 = i < 11 ? y.year : y.year + 1, i2 = (i + 1) % 12, n = hol(j2, i2), da = num(m.hauptjob) || num(m.nebenjob);
+        m.folge = { year: j2, i: i2, name: n.name, ausgaben: n.ausgaben, eingaenge: n.eingaenge, sparen: n.sparen, ueberweisung: n.ueberweisung };
+        m.leben = da ? r2(m.einnahmen - n.ueberweisung) : null;
+        if (da) n.lohn = { year: y.year, i, name: m.name, hauptjob: m.hauptjob, nebenjob: m.nebenjob, einnahmen: m.einnahmen, leben: m.leben };
+      }));
+    } else years.forEach(y => y.months.forEach((m, i) => {
+      m.folge = { year: y.year, i, name: m.name, ausgaben: m.ausgaben, eingaenge: m.eingaenge, sparen: m.sparen, ueberweisung: m.ueberweisung };
+      if (num(m.hauptjob) || num(m.nebenjob)) m.lohn = { year: y.year, i, name: m.name, hauptjob: m.hauptjob, nebenjob: m.nebenjob, einnahmen: m.einnahmen, leben: m.leben };
+    }));
     const fx = fixIm(s, bm), mi = mieteIm(s, bm);
     const aus = fixSumme(s, bm, 'Ausgabe'), ein = fixSumme(s, bm, 'Eingang');
     const termine = berechneteZeilen(s).concat((s.termine || []).map((t, i) => Object.assign({}, t, { nr: i })))
@@ -133,6 +149,6 @@
       haus: haus(s, bm)
     };
   }
-  const Kern = { MONATE, num, r2, ym, gueltig, budgetMonat, leer, monate, build, mieteIm, fixIm };
+  const Kern = { MONATE, LOHN_FOLGT, num, r2, ym, gueltig, budgetMonat, leer, monate, build, mieteIm, fixIm };
   if (typeof module !== 'undefined' && module.exports) module.exports = Kern; else root.Kern = Kern;
 })(typeof window !== 'undefined' ? window : globalThis);
