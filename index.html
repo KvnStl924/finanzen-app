@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-29-a">
+<meta name="app-build" content="2026-12-29-b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-29-a"></script>
+<script src="kern.js?v=2026-12-29-b"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -865,11 +865,14 @@
     }
   }
 
+  // Der allererste Januar lebt vom Lohn des Jahres davor. Ist der nicht eingetragen, beginnt die Übersicht mit Februar.
+  const ersterMonat = () => Kern.LOHN_FOLGT && !state.data.years[0].months[0].lohn ? 1 : 0;
   function viewHome() {
     const d = state.data;
     if (!d.years.length) return '<div class="center-state"><span class="ms">info</span><h2>Kein Jahresblatt gefunden</h2></div>';
+    if (state.y === 0 && state.m < ersterMonat()) state.m = ersterMonat();
     const { year, mo } = curMonth();
-    const first = state.y === 0 && state.m === 0;
+    const first = state.y === 0 && state.m <= ersterMonat();
     const last = state.y === d.years.length - 1 && state.m === 11;
     const bm = budgetMonth(d.today); const isNow = bm.getFullYear() === year && bm.getMonth() === state.m;
 
@@ -2301,6 +2304,7 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
   function step(dir) {
     let m = state.m + dir, y = state.y; const n = state.data.years.length;
     if (m < 0) { if (y === 0) return; y--; m = 11; }
+    if (y === 0 && m < ersterMonat()) return;
     if (m > 11) { if (y === n - 1) return; y++; m = 0; }
     state.m = m; state.y = y; haptic(5); render(dir > 0 ? 'from-r' : 'from-l');
   }
