@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-26-e">
+<meta name="app-build" content="2026-12-28-a">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-26-e"></script>
+<script src="kern.js?v=2026-12-28-a"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -1431,13 +1431,17 @@
     const S = d.fixSummen || {};
     const sumOut = has(S.ausgaben) ? S.ausgaben : out.reduce((a, x) => a + (x.betrag || 0), 0);
     const mi = (d.haus && d.haus.miete || [])[budgetMonth(d.today).getMonth()] || {};
+    // Dauerauftrag wie in Übersicht und Einkommen: aus dem laufenden Monat, also mit Sparrate und Korrektur
+    const bm = budgetMonth(d.today), mo = ((d.years || []).find(y => y.year === bm.getFullYear()) || { months: [] }).months[bm.getMonth()] || {};
+    const zeile = (n, v) => '<div class="cell"><span class="name">' + n + '</span><span class="val">' + esc(eur(v)) + '</span></div>';
 
     let h = '<section class="hero glass"><div class="eyebrow"><span class="ms">receipt_long</span>Fixkosten pro Monat</div>' +
       '<div class="big">' + eurBig(sumOut) + '</div><div class="sub">' + out.length + ' Posten vom Fixkostenkonto</div>' +
       '<div class="rows">' +
       '<div class="cell"><span class="name">− Miete vom Mieter</span><span class="val">' + esc(eur(mi.gesamt)) + '</span></div>' +
       '<div class="cell"><span class="name">− Beteiligungen (Spotify, Netflix …)</span><span class="val">' + esc(eur(S.eingaenge)) + '</span></div>' +
-      '<div class="cell"><span class="name" style="color:#fff;font-weight:600">= Dauerauftrag nötig</span><span class="val" style="font-weight:700;font-size:19px">' + esc(eur(S.ueberweisung)) + '</span></div>' +
+      (mo.sparen ? zeile('+ Sparen', mo.sparen) : '') + (mo.korrektur ? zeile(mo.korrektur < 0 ? '− Korrektur' : '+ Korrektur', Math.abs(mo.korrektur)) : '') +
+      '<div class="cell"><span class="name" style="color:#fff;font-weight:600">= Dauerauftrag nötig</span><span class="val" style="font-weight:700;font-size:19px">' + esc(eur(has(mo.ueberweisung) ? mo.ueberweisung : S.ueberweisung)) + '</span></div>' +
       '</div></section>';
 
     if (ED() && d.haus.miete.length) h += '<div class="group glass" style="margin-top:10px">' + cell('Miete vom Mieter', mi.gesamt, '', 'miete') + '</div>';
