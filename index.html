@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-28-c">
+<meta name="app-build" content="2026-12-28-d">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-28-c"></script>
+<script src="kern.js?v=2026-12-28-d"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -1052,6 +1052,9 @@
     const zbRow = one('KREDIT_ZINSBINDUNG'); const zb = zbRow.datum ? parseDate(zbRow.datum) : null; k.zb = zb;
     // Erste Rate laut Vertrag: Der erste Zinszeitraum ist oft ein paar Tage länger als ein Monat
     const ez = one('KREDIT_ERSTZINS').betrag, ezF = !k.fromRest && has(ez) && r > 0 ? ez / (bal0 * r) : 1;
+    // Tilgungsplan der Bank (unsichtbar gespeichert, je Rate [Zinsen, Restschuld danach]): gilt, solange Betrag und Rate passen.
+    // Nach einer Sondertilgung rechnet die App selbst weiter, wie die Bank auf Cent gerundet.
+    const bp = (one('KREDIT_PLAN').plan || []), c2 = v => Math.round((v + 1e-9) * 100) / 100, planOk = !k.fromRest && bp.length > 1 && Math.abs(bp[0][0] + bal0 - bp[0][1] - rate) < 0.005;
     function sim(list) {
       const si = list.slice().sort((a, b) => a.datum < b.datum ? -1 : 1);
       let bal = bal0, i = 0, zinsSum = 0, zinsBis = 0, balToday = null, raten = 0, balZb = null;
@@ -1060,7 +1063,8 @@
         while (si.length && parseDate(si[0].datum) < d) bal -= Math.min(si.shift().betrag, bal);
         if (balToday === null && d > today) balToday = bal;
         if (bal <= 0.005) break;
-        const z = bal * r * (i === 0 ? ezF : 1); const pay = has(n) && i === n - 1 && bal + z - rate < 5 ? bal + z : Math.min(rate, bal + z);
+        const amPlan = planOk && i < bp.length && Math.abs(bal - (i ? bp[i - 1][1] : bal0)) < 0.005;
+        const zr = bal * r * (i === 0 ? ezF : 1), z = amPlan ? bp[i][0] : planOk ? c2(zr) : zr; const pay = amPlan ? bal + z - bp[i][1] : Math.min(rate, bal + z);
         if (pay <= z) { i = 1200; break; }
         bal = bal + z - pay; zinsSum += z; i++;
         if (d <= today) { zinsBis += z; raten = i; }
@@ -1095,7 +1099,7 @@
       h += '<div class="pad" style="font-size:15px;color:var(--label2);padding-top:14px">Restschuld noch nicht eingetragen</div>';
     }
     if (!k.done && has(k.rate)) h += cell('Monatliche Rate' + (k.rateCalc ? ' (berechnet)' : ''), k.rate);
-    if (!k.done && p && k.zb && has(p.balZb) && p.balZb > 1 && k.zb > parseDate(state.data.today)) h += cell('Restschuld Ende Zinsbindung (' + monthLabel(k.zb) + ')', p.balZb);
+    if (!k.done && p && k.zb && has(p.balZb) && p.balZb > 5 && k.zb > parseDate(state.data.today)) h += cell('Restschuld Ende Zinsbindung (' + monthLabel(k.zb) + ')', p.balZb);
     if (!k.done && k.entSum) h += cell('Dafür fällt weg', -k.entSum) + cell('Unterm Strich pro Monat', k.rate - k.entSum, 'total');
     return h + '</button>';
   }
