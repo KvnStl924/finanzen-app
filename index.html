@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-30-a">
+<meta name="app-build" content="2026-12-30-b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-30-a"></script>
+<script src="kern.js?v=2026-12-30-b"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -618,7 +618,7 @@
     let h = gruppe('Brutto', zahl('Stundenlohn', m.stunden) + zahl('Nachberechnung', m.nachb) + zahl('Bonus', m.bonus) + zahl('Aushilfe', m.aushilfe) + zahl('Brutto gesamt', m.brutto, 'total') + (mehr ? zahl('O' + OHNE, stundenOf(m)) : ''));
     if (inc) h += gruppe('Netto', zahl('Hauptjob', m.hauptjob) + zahl('Nebenjob', m.nebenjob) + cell('Netto gesamt', m.einnahmen, 'total') + zahl('O' + OHNE + ca, ohne) + (m.kantine > 0 ? cell('Kantine (schon abgezogen)', m.kantine) : '')) +
       gruppe('Zum Leben', cell('Netto', m.einnahmen) + cell('− Dauerauftrag' + z, F.ueberweisung) + cell('Zum Leben', m.leben, 'total') + zahl('O' + OHNE + ca, has(ohne) ? ohne - F.ueberweisung : null));
-    h += gruppe('Dauerauftrag' + z, cell('Fixkosten', F.ausgaben) + cell('− Miete & Beteiligungen', F.eingaenge) + (F.sparen ? cell('+ Sparen', F.sparen) : '') + cell('Dauerauftrag', F.ueberweisung, 'total'));
+    h += gruppe('Dauerauftrag' + z, cell('Fixkosten', F.ausgaben) + cell('− Miete & Beteiligungen', F.eingaenge) + (F.sparen ? cell('+ Sparen', F.sparen) : '') + (F.rundung ? cell('+ Aufgerundet', F.rundung) : '') + cell('Dauerauftrag', F.ueberweisung, 'total'));
     const gesp = zahl(nameOf('privat'), m.spPrivat) + zahl(nameOf('dose') + ': rein', m.spEin) + zahl('− ' + nameOf('dose') + ': raus', m.spAus) + zahl(nameOf('ruecklage'), m.ruecklage);
     return h + gruppe('Gespart', gesp && gesp + cell('Gespart gesamt', (m.spPrivat || 0) + (dn || 0) + (m.ruecklage || 0), 'total'));
   }
@@ -933,6 +933,7 @@
       '<div class="cell"><span class="op"></span><span class="name">Fixkosten (Ausgaben)</span><span class="val">' + esc(eur(mo.ausgaben)) + '</span></div>' +
       '<div class="cell"><span class="op">−</span><span class="name">Miete & Beteiligungen</span><span class="val">' + esc(eur(mo.eingaenge)) + '</span></div>' +
       (mo.sparen ? '<div class="cell"><span class="op">+</span><span class="name">Sparen</span><span class="val">' + esc(eur(mo.sparen)) + '</span></div>' : '') +
+      (mo.rundung ? '<div class="cell"><span class="op">+</span><span class="name">Aufgerundet</span><span class="val">' + esc(eur(mo.rundung)) + '</span></div>' : '') +
       '<div class="cell total"><span class="op">=</span><span class="name">Dauerauftrag</span><span class="val">' + esc(eur(mo.ueberweisung)) + '</span></div></div>';
 
     if (ED()) h += '<div class="group glass" style="margin-top:10px">' + cell('Sparrate diesen Monat', mo.sparen, '', mEd) + cell('Korrektur auf die Ausgaben', mo.korrektur, '', mEd) + '</div>';
@@ -1470,7 +1471,7 @@
       '<div class="rows">' +
       '<div class="cell"><span class="name">− Miete vom Mieter</span><span class="val">' + esc(eur(mi.gesamt)) + '</span></div>' +
       '<div class="cell"><span class="name">− Beteiligungen (Spotify, Netflix …)</span><span class="val">' + esc(eur(S.eingaenge)) + '</span></div>' +
-      (mo.sparen ? zeile('+ Sparen', mo.sparen) : '') + (mo.korrektur ? zeile(mo.korrektur < 0 ? '− Korrektur' : '+ Korrektur', Math.abs(mo.korrektur)) : '') +
+      (mo.sparen ? zeile('+ Sparen', mo.sparen) : '') + (mo.korrektur ? zeile(mo.korrektur < 0 ? '− Korrektur' : '+ Korrektur', Math.abs(mo.korrektur)) : '') + (mo.rundung ? zeile('+ Aufgerundet', mo.rundung) : '') +
       '<div class="cell"><span class="name" style="color:#fff;font-weight:600">= Dauerauftrag nötig</span><span class="val" style="font-weight:700;font-size:19px">' + esc(eur(has(mo.ueberweisung) ? mo.ueberweisung : S.ueberweisung)) + '</span></div>' +
       '</div></section>';
 

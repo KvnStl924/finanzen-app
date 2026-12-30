@@ -141,11 +141,13 @@
         year: j, months: M.map((m, i) => {
           const k = ym(j, i), mi = mieteIm(s, k);
           const ein = (m.hauptjob || 0) + (m.nebenjob || 0), eing = fixSumme(s, k, 'Eingang') + mi.kalt + mi.nk;
-          const aus = fixSumme(s, k, 'Ausgabe') + (m.korrektur || 0), ueb = Math.max(0, aus - eing + (m.sparen || 0));
+          const aus = fixSumme(s, k, 'Ausgabe') + (m.korrektur || 0), roh = Math.max(0, aus - eing + (m.sparen || 0));
+          // runden = 'JJJJ-MM': ab diesem Monat wird der Dauerauftrag auf volle Euro aufgerundet
+          const ueb = s.runden && k >= s.runden ? Math.ceil(r2(roh) - 0.001) : roh;
           const da = num(m.hauptjob) || num(m.nebenjob);
           return {
             name: MONATE[i], hauptjob: r2(m.hauptjob), nebenjob: r2(m.nebenjob), einnahmen: r2(ein), eingaenge: r2(eing), ausgaben: r2(aus),
-            ueberweisung: r2(ueb), sparen: num(m.sparen) ? r2(m.sparen) : null, leben: da ? r2(ein - ueb) : null, korrektur: r2(m.korrektur || 0), hinweis: m.hinweis || '', brutto: r2(m.brutto)
+            ueberweisung: r2(ueb), rundung: r2(ueb - roh), sparen: num(m.sparen) ? r2(m.sparen) : null, leben: da ? r2(ein - ueb) : null, korrektur: r2(m.korrektur || 0), hinweis: m.hinweis || '', brutto: r2(m.brutto)
           };
         })
       };
@@ -156,12 +158,12 @@
       // folge = Monat, den dieser Lohn bezahlt; lohn = Lohn, von dem dieser Monat lebt
       years.forEach(y => y.months.forEach((m, i) => {
         const j2 = i < 11 ? y.year : y.year + 1, i2 = (i + 1) % 12, n = hol(j2, i2), da = num(m.hauptjob) || num(m.nebenjob);
-        m.folge = { year: j2, i: i2, name: n.name, ausgaben: n.ausgaben, eingaenge: n.eingaenge, sparen: n.sparen, ueberweisung: n.ueberweisung };
+        m.folge = { year: j2, i: i2, name: n.name, ausgaben: n.ausgaben, eingaenge: n.eingaenge, sparen: n.sparen, rundung: n.rundung, ueberweisung: n.ueberweisung };
         m.leben = da ? r2(m.einnahmen - n.ueberweisung) : null;
         if (da) n.lohn = { year: y.year, i, name: m.name, hauptjob: m.hauptjob, nebenjob: m.nebenjob, einnahmen: m.einnahmen, leben: m.leben };
       }));
     } else years.forEach(y => y.months.forEach((m, i) => {
-      m.folge = { year: y.year, i, name: m.name, ausgaben: m.ausgaben, eingaenge: m.eingaenge, sparen: m.sparen, ueberweisung: m.ueberweisung };
+      m.folge = { year: y.year, i, name: m.name, ausgaben: m.ausgaben, eingaenge: m.eingaenge, sparen: m.sparen, rundung: m.rundung, ueberweisung: m.ueberweisung };
       if (num(m.hauptjob) || num(m.nebenjob)) m.lohn = { year: y.year, i, name: m.name, hauptjob: m.hauptjob, nebenjob: m.nebenjob, einnahmen: m.einnahmen, leben: m.leben };
     }));
     const fx = fixIm(s, bm), mi = mieteIm(s, bm);
