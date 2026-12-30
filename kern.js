@@ -22,7 +22,7 @@
   function leer(jahr) {
     return {
       v: 1, namen: { privat: 'Sparkonto', ruecklage: 'Rücklagenkonto', dose: 'Spardose' },
-      jahre: { [jahr]: monate(null) }, fix: [], termine: [], privat: [], dose: null, sparplan: null, haus: null, steuer: {},
+      jahre: { [jahr]: monate(null) }, fix: [], termine: [], privat: [], dose: null, sparplan: null, fixkonto: null, haus: null, steuer: {},
       einst: { tabs: {}, order: {}, aus: {} }
     };
   }
@@ -70,10 +70,10 @@
   }
   // Termine, die sich wiederholen: wdh = 'T35' (alle 35 Tage) oder 'M3' (alle 3 Monate). Es gibt immer alle Termine
   // der nächsten zwölf Monate, vergangene fallen von selbst weg. Fällt einer aufs Wochenende, zählt der Montag danach.
-  function wiederholt(t, today) {
+  function wiederholt(t, today, bis) {
     const m = /^([TM])(\d+)$/.exec(t.wdh || ''), schritt = m ? Number(m[2]) : 0; if (!schritt) return [t];
     const iso = d => ym(d.getFullYear(), d.getMonth()) + '-' + pad(d.getDate()), b = t.datum.split('-').map(Number), h = today.split('-').map(Number);
-    const ende = iso(new Date(h[0] + 1, h[1] - 1, h[2])), out = [];
+    const ende = bis || iso(new Date(h[0] + 1, h[1] - 1, h[2])), out = [];
     for (let i = 0; i < 5000; i++) {
       let d;
       if (m[1] === 'T') d = new Date(b[0], b[1] - 1, b[2] + i * schritt);
@@ -107,6 +107,26 @@
     });
     return out;
   }
+  // Fixkostenkonto: Was sollte am Monatsende übrig sein? Startpunkt ist der eingetragene Rest eines Monats (fixkonto.monat).
+  // Posten mit selten = true werden nicht jeden Monat abgebucht. Ihr Anteil bleibt liegen, bis ein Termin mit fix = Posten-id kommt.
+  function restVerlauf(s, today, hol) {
+    const K = s.fixkonto; if (!K || !num(K.rest) || !K.monat) return null;
+    const p = K.monat.split('-').map(Number), h = today.split('-').map(Number), start = p[0] * 12 + p[1]; // Monat nach dem eingetragenen
+    const ende = Math.max(start, h[0] * 12 + h[1] - 1) + 11, key = n => ym(Math.floor(n / 12), n % 12), selten = {};
+    (s.fix || []).forEach(f => { if (f.selten) selten[f.id] = f.name; });
+    const buch = (s.termine || []).filter(t => selten[t.fix] && num(t.betrag)).reduce((a, t) => a.concat(wiederholt(t, key(start) + '-01', key(ende) + '-31')), []);
+    let rest = K.rest; const monate = [];
+    for (let n = start; n <= ende; n++) {
+      const k = key(n), m = hol(Math.floor(n / 12), n % 12);
+      const anteil = fixIm(s, k).reduce((a, x) => a + (x.aktiv && x.f.selten && x.f.typ === 'Ausgabe' && x.f.konto !== 'Hauptkonto' ? x.betrag || 0 : 0), 0);
+      const posten = buch.filter(t => t.datum.slice(0, 7) === k).map(t => ({ name: selten[t.fix], betrag: r2(t.betrag) }));
+      const dauer = num(K.dauer) ? K.dauer : Math.ceil(m.ueberweisung - 0.001), // überwiesen wird immer der nächste volle Euro
+         fest = m.ausgaben - anteil, extra = posten.reduce((a, x) => a + x.betrag, 0);
+      const vorher = rest; rest = vorher + dauer + m.eingaenge - fest - (m.sparen || 0) - extra;
+      monate.push({ k, name: MONATE[n % 12], jahr: Math.floor(n / 12), vorher: r2(vorher), dauer: r2(dauer), eingaenge: m.eingaenge, fest: r2(fest), sparen: m.sparen || 0, posten, rest: r2(rest) });
+    }
+    return { monat: K.monat, rest: r2(K.rest), monate, jetzt: Math.max(0, h[0] * 12 + h[1] - 1 - start) };
+  }
   // Der Lohn von Ende Dezember bezahlt den Dauerauftrag vom Januar. Gespeichert ist er im Monat, für den er verdient wurde.
   const LOHN_FOLGT = true;
   function build(s, today, stempel) {
@@ -131,9 +151,9 @@
       };
     };
     const years = jahre.map(jahrVon);
+    const hol = (j, i) => (years.find(y => y.year === j) || jahrVon(j)).months[i];
     if (LOHN_FOLGT) {
       // folge = Monat, den dieser Lohn bezahlt; lohn = Lohn, von dem dieser Monat lebt
-      const hol = (j, i) => (years.find(y => y.year === j) || jahrVon(j)).months[i];
       years.forEach(y => y.months.forEach((m, i) => {
         const j2 = i < 11 ? y.year : y.year + 1, i2 = (i + 1) % 12, n = hol(j2, i2), da = num(m.hauptjob) || num(m.nebenjob);
         m.folge = { year: j2, i: i2, name: n.name, ausgaben: n.ausgaben, eingaenge: n.eingaenge, sparen: n.sparen, ueberweisung: n.ueberweisung };
@@ -161,6 +181,7 @@
       sparplan: sp ? { nachholbedarf: r2((sp.entnahme || 0) + (sp.pausiert || 0)), entnahme: sp.entnahme || 0, pausiert: sp.pausiert || 0, rate: sp.rate, reparaturen: sp.reparaturen, rateLabel: '', grund: sp.grund || '', stand: 0 } : {},
       termine,
       privat: priv.length ? { stand: r2(priv.reduce((a, r) => a + (r.geplant ? 0 : r.betrag || 0), 0)), rows: priv } : null,
+      fixkonto: restVerlauf(s, today, hol),
       haus: haus(s, bm)
     };
   }

@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-29-e">
+<meta name="app-build" content="2026-12-30-a">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Adresse des Datenservice (Apps Script /exec). Der Zugangsschlüssel wird am Gerät eingegeben, nicht hier gespeichert. -->
 <script>window.FINANZEN_DATA_URL = 'https://script.google.com/macros/s/AKfycby6RM0-GxfAPN_CU4kJChztWH8vDaxExJCO6DeCKx9F7myEIxITm936vx8EwP7LxK0POA/exec';</script>
-<script src="kern.js?v=2026-12-29-e"></script>
+<script src="kern.js?v=2026-12-30-a"></script>
 <style>
   /* ============ iOS-Systemfarben (Dark Mode) ============ */
   :root {
@@ -1475,7 +1475,7 @@
       '</div></section>';
 
     if (ED() && d.haus.miete.length) h += '<div class="group glass" style="margin-top:10px">' + cell('Miete vom Mieter', mi.gesamt, '', 'miete') + '</div>';
-    blk('summe', 'Fixkosten pro Monat', h); blk('sparpotenzial', 'Sparpotenzial', cardSpar()); h = '';
+    blk('summe', 'Fixkosten pro Monat', h); blk('rest', 'Rest auf dem Konto', cardRest()); blk('sparpotenzial', 'Sparpotenzial', cardSpar()); h = '';
     const groups = {};
     out.forEach(x => { (groups[x.kategorie] = groups[x.kategorie] || []).push(x); });
     const gNames = Object.keys(groups).sort((a, b) => sumOf(groups[b]) - sumOf(groups[a]));
@@ -1502,6 +1502,35 @@
     blk('posten', 'Alle Posten', plus('fix:neu', 'Posten hinzufügen') + h); return '';
   }
   const sumOf = l => l.reduce((a, x) => a + (x.betrag || 0), 0);
+// Fixkostenkonto: was am Monatsende übrig sein sollte
+function restZeile(m, nr) {
+  const v = has(m.rest) && m.rest < 0 ? ' style="color:var(--red)"' : '';
+  return '<button class="cell" data-action="rest" data-i="' + nr + '"><span class="two"><span class="t">' + esc('Ende ' + m.name + ' ' + m.jahr) + '</span>' +
+    (m.posten.length ? '<span class="s" style="display:block;white-space:normal">' + esc(restPosten(m).map(p => p.name).join(', ')) + '</span>' : '') + '</span><span class="val"' + v + '>' + esc(eur(m.rest)) + '</span><span class="ms chev">chevron_right</span></button>';
+}
+function restPosten(m) {
+  const o = []; m.posten.forEach(p => { const n = p.name.replace(/\s*\(.*\)\s*$/, ''), d = o.find(x => x.name === n); if (d) d.betrag += p.betrag; else o.push({ name: n, betrag: p.betrag }); });
+  return o;
+}
+function cardRest() {
+  const r = state.data.fixkonto, ed = state.edit === 'zahlen';
+  if (!r) return ed ? secHead('Rest auf dem Konto') + '<div class="actions"><button class="btn-plain" data-action="ed" data-ed="fixkonto"><span class="ms">add</span>Kontostand eintragen</button></div>' : '';
+  const m = r.monate[r.jetzt], t = ed ? 'button' : 'div';
+  return secHead('Rest auf dem Konto') + '<div class="group glass"><' + t + ' class="kpi-cell' + (ed ? ' ed" data-action="ed" data-ed="fixkonto"' : '"') + '><div class="k"' + (m.rest < 0 ? ' style="color:var(--red)"' : '') + '>' + esc(eur(m.rest)) + '</div><div class="l">sollten Ende ' + esc(m.name) + ' übrig sein</div></' + t + '>' +
+    r.monate.slice(r.jetzt + 1, r.jetzt + 4).map((x, i) => restZeile(x, r.jetzt + 1 + i)).join('') + '</div>' +
+    '<div class="actions"><button class="btn-plain" data-action="restalle">Alle Monate<span class="ms">chevron_right</span></button></div>';
+}
+function sheetRestAlle() {
+  const r = state.data.fixkonto, p = r.monat.split('-').map(Number);
+  return '<h3>Rest auf dem Konto</h3><div class="meta" style="margin-bottom:14px">nach allen Abbuchungen im Monat</div><div class="group">' +
+    cell('Ende ' + MONTHS[p[1] - 1] + ' ' + p[0] + ' eingetragen', r.rest) + r.monate.slice(r.jetzt).map((x, i) => restZeile(x, r.jetzt + i)).join('') + '</div>';
+}
+function sheetRest(i) {
+  const m = state.data.fixkonto.monate[i];
+  return '<h3>' + esc(m.name + ' ' + m.jahr) + '</h3><div class="meta" style="margin-bottom:14px">Fixkostenkonto</div><div class="group">' +
+    cell('Rest vom Vormonat', m.vorher) + cell('+ Dauerauftrag (volle Euro)', m.dauer) + cell('+ Miete & Beteiligungen', m.eingaenge) + cell('− Monatliche Fixkosten', m.fest) +
+    (m.sparen ? cell('− Sparen', m.sparen) : '') + restPosten(m).map(p => cell('− ' + p.name, p.betrag)).join('') + cell('= Rest am Monatsende', m.rest, 'total') + '</div>';
+}
 function sparRows() {
   const d = state.data;
   const plan = (d.termine || []).filter(t => t.konto === 'SPARPLAN');
@@ -1695,14 +1724,14 @@ function sheetSpar() {
       openForm({
         titel: neu ? 'Neuer Posten' : f.name, log: f.name || 'Fixkosten', felder: [
           { k: 'betrag', l: 'Betrag pro Monat', t: 'eur', v: a.betrag, muss: true }, { k: 'ab', l: 'Gilt ab', t: 'monat', v: ab, h: 'Monate davor bleiben gleich', muss: true }, { k: 'aktiv', l: 'Aktiv', t: 'an', v: a.aktiv !== false },
-          { k: 'ist', l: 'Kostet laut Vertrag', t: 'eur', v: a.ist, h: 'nur falls anders' },
+          { k: 'selten', l: 'Nicht jeden Monat', t: 'an', v: !!f.selten, h: 'Anteil sammelt sich bis zur Abbuchung' }, { k: 'ist', l: 'Kostet laut Vertrag', t: 'eur', v: a.ist, h: 'nur falls anders' },
           { titel: 'Angaben' }, { k: 'name', l: 'Name', t: 'text', v: f.name, muss: true }, { k: 'typ', l: 'Art', t: 'wahl', v: f.typ, o: ['Ausgabe', 'Eingang'] },
           { k: 'kategorie', l: 'Kategorie', t: 'text', v: f.kategorie, liste: [...new Set(w.fix.map(x => x.kategorie).filter(Boolean))], muss: true }, { k: 'rhythmus', l: 'Wann', t: 'text', v: f.rhythmus }, { k: 'status', l: 'Notiz', t: 'lang', v: f.status },
           { titel: 'Sparvorschlag' }, { k: 'ziel', l: 'Mögliche Kosten', t: 'eur', v: sp ? sp.betrag : null }, { k: 'vorschlag', l: 'Vorschlag', t: 'text', v: sp ? sp.hinweis : '' }],
         extra: neu ? '' : verlaufHtml(f.werte, x => x.aktiv === false ? 'nicht aktiv' : eur(x.betrag), 'fix:' + i),
         ok(v) {
           if (v.betrag < 0) return 'Der Betrag darf nicht negativ sein. Für Geld, das reinkommt, wähle „Eingang“.';
-          const altName = f.name; f.name = v.name; f.typ = v.typ; f.kategorie = v.kategorie; f.rhythmus = v.rhythmus; f.status = v.status;
+          const altName = f.name; f.name = v.name; f.typ = v.typ; f.kategorie = v.kategorie; f.rhythmus = v.rhythmus; f.status = v.status; if (v.selten) f.selten = true; else delete f.selten;
           wertSetzen(f.werte, { ab: v.ab, betrag: v.betrag, ist: v.ist, aktiv: v.aktiv }, (x, y) => x.betrag === y.betrag && (has(x.ist) ? x.ist : null) === y.ist && (x.aktiv !== false) === y.aktiv);
           if (neu) w.fix.push(f);
           const p = w.termine.find(t => t.konto === 'SPARPLAN' && t.was === altName && altName);
@@ -1723,6 +1752,7 @@ function sheetSpar() {
       if (art === 'STEUER_MIETE') fe.push({ k: 'ganz', l: 'Rechnung fürs ganze Haus', t: 'an', v: false, h: 'dann zählt nur der Anteil der Wohnung' });
       if (art === 'STEUER_ARBEIT') fe.push({ titel: 'Rechenhilfe' }, { k: 'n', l: 'Anzahl', t: 'zahl', v: null, h: 'zum Beispiel Tage' }, { k: 'je', l: 'mal', t: 'eur', v: null }, { titel: 'Angaben' });
       if (eigen) fe.push({ k: 'wdh', l: 'Wiederholt sich', t: 'wahl', v: t.wdh || '', o: WDH.concat(t.wdh && !WDH.some(x => x[0] === t.wdh) ? [[t.wdh, 'eigener Abstand']] : []), h: 'immer für die nächsten 12 Monate' }, { k: 'konto', l: 'Konto', t: 'text', v: t.konto });
+      const sel = w.fix.filter(f => f.selten || f.id === t.fix); if (eigen && sel.length) fe.push({ k: 'fix', l: 'Gehört zu', t: 'wahl', v: t.fix || '', o: [['', '–']].concat(sel.map(f => [f.id, f.name])) });
       fe.push({ k: 'hinweis', l: art === 'LOHNSTEUER' ? 'Formular' : 'Notiz', t: 'lang', v: t.hinweis });
       openForm({
         titel: neu ? T[0] + ' eintragen' : T[0], log: kurz || T[0], felder: fe,
@@ -1730,7 +1760,7 @@ function sheetSpar() {
           if ((v.n != null) !== (v.je != null)) return 'Für die Rechenhilfe brauchst du Anzahl und Betrag.';
           const an = (w.haus || {}).anteil, altH = t.hinweis; if (v.ganz && !has(an)) return 'Trage zuerst im Tab Haus den Anteil der Mietwohnung ein.';
           if (v.was != null) { t.was = vs ? vs + ': ' + v.was : v.was; form.log = v.was; } else if (!t.was) t.was = (vs ? vs + ': ' : '') + T[0];
-          t.betrag = v.betrag; if (v.datum) t.datum = v.datum; if (eigen) { t.konto = v.konto; if (v.wdh) t.wdh = v.wdh; else delete t.wdh; } t.hinweis = v.hinweis;
+          t.betrag = v.betrag; if (v.datum) t.datum = v.datum; if (eigen) { t.konto = v.konto; if (v.wdh) t.wdh = v.wdh; else delete t.wdh; if (v.fix) t.fix = v.fix; else delete t.fix; } t.hinweis = v.hinweis;
           if (v.n != null) { t.betrag = Kern.r2(v.n * v.je); if (!v.hinweis || v.hinweis === altH) t.hinweis = zeig(v.n) + ' × ' + eur(v.je); }
           if (v.ganz && has(v.betrag)) { const a = an; t.betrag = Kern.r2(v.betrag * a); t.hinweis = [Math.round(a * 100) + ' % von ' + eur(v.betrag), v.hinweis].filter(Boolean).join(', '); }
           if (neu) w.termine.push(t);
@@ -1776,6 +1806,11 @@ function sheetSpar() {
           const n = naechster(); Object.keys(w.jahre).forEach(j => w.jahre[j].forEach((m, i) => { if (v.rate !== s.rate && Kern.ym(j, i) >= n) m.sparen = v.rate; }));
           if (v.rueck) { if (rz) { rz.betrag = v.rueck; rz.datum = (v.start || n) + '-01'; } else w.termine.push({ datum: (v.start || n) + '-01', was: 'Rückzahlung', betrag: v.rueck, konto: 'RUECKZAHLUNG', hinweis: '' }); } else if (rz) w.termine = w.termine.filter(t => t !== rz);
         } });
+    },
+    fixkonto() {
+      const w = state.work, K = w.fixkonto || { monat: heute().slice(0, 7), rest: null, dauer: null };
+      openForm({ titel: 'Rest auf dem Konto', felder: [{ k: 'rest', l: 'Rest am Monatsende', t: 'eur', v: K.rest, minus: true, muss: true, h: 'nach allen Abbuchungen' }, { k: 'monat', l: 'Monat', t: 'monat', v: K.monat, muss: true }, { k: 'dauer', l: 'Dauerauftrag bei der Bank', t: 'eur', v: K.dauer, h: 'leer = berechnet und auf volle Euro aufgerundet' }],
+        ok(v) { w.fixkonto = { monat: v.monat, rest: v.rest, dauer: v.dauer }; }, weg: w.fixkonto ? () => { w.fixkonto = null; } : null });
     },
     miete() {
       const w = state.work, H = w.haus = w.haus || { anteil: null, nkJahr: Number(heute().slice(0, 4)), miete: [], nkPosten: [] }, ab = naechster(), a = Kern.gueltig(H.miete, ab) || {};
@@ -2306,6 +2341,8 @@ Format (nur ein Beispiel, die Werte nicht übernehmen):
       case 'filter': state.filter = el.dataset.v; haptic(4); render('static'); break;
       case 'fix': openSheet(sheetFix(d.fixkosten[i])); break;
       case 'spar': openSheet(sheetSpar()); break;
+      case 'restalle': openSheet(sheetRestAlle()); break;
+      case 'rest': openSheet(sheetRest(Number(el.dataset.i))); break;
       case 'lohnsteuer': openSheet(sheetLohnsteuer(i)); break;
       case 'steuerhaus': openSheet(sheetSteuerHaus(i)); break;
       case 'steuerrechnung': openSheet(sheetSchaetzung(i)); break;
